@@ -1,0 +1,4 @@
+# Persian SRT Fixer - Project Dependencies
+
+# Required for Drag and Drop support in Tkinter GUI
+tkinterdnd2>=0.3.0
