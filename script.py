@@ -4,6 +4,14 @@ import subprocess
 import tkinter as tk
 from tkinter import colorchooser, filedialog, messagebox, ttk
 
+
+# --- Try loading TkinterDnD2 for Drag & Drop support ---
+try:
+    from tkinterdnd2 import DND_FILES, TkinterDnD
+    HAS_DND = True
+except ImportError:
+    HAS_DND = False
+
 # --- Unicode BiDi Controls ---
 RLI = "\u2067"  # Right-to-Left Isolate
 LRI = "\u2066"  # Left-to-Right Isolate
@@ -132,6 +140,60 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 # --- GUI Event Handlers & Helpers ---
 
+def parse_dropped_file(data_str):
+    """Parses dropped file path string from TkinterDnD events."""
+    if not data_str:
+        return ""
+    data_str = data_str.strip()
+    if data_str.startswith("{") and data_str.endswith("}"):
+        data_str = data_str[1:-1]
+    if "}\n{" in data_str:
+        data_str = data_str.split("}\n{")[0]
+    elif "} {" in data_str:
+        data_str = data_str.split("} {")[0]
+    return data_str.strip("{}'\"")
+
+
+def handle_file_drop(event):
+    """General drop handler that auto-detects .srt or video files."""
+    raw_path = parse_dropped_file(event.data)
+    if not raw_path:
+        return
+
+    ext = os.path.splitext(raw_path)[1].lower()
+    if ext == ".srt":
+        srt_path_var.set(raw_path)
+        status_label.config(text="Loaded SRT file via Drag & Drop", fg="green")
+    elif ext in [".mp4", ".mkv", ".avi", ".mov", ".flv", ".webm", ".m4v"]:
+        video_path_var.set(raw_path)
+        status_label.config(text="Loaded Video file via Drag & Drop", fg="green")
+    else:
+        messagebox.showwarning(
+            "Unsupported File",
+            f"File '{os.path.basename(raw_path)}' is not a supported SRT or Video file.",
+        )
+
+
+def handle_srt_drop(event):
+    raw_path = parse_dropped_file(event.data)
+    if raw_path:
+        if raw_path.lower().endswith(".srt"):
+            srt_path_var.set(raw_path)
+            status_label.config(text="Loaded SRT file via Drag & Drop", fg="green")
+        else:
+            messagebox.showwarning("Invalid File", "Please drop a valid .srt file.")
+
+
+def handle_video_drop(event):
+    raw_path = parse_dropped_file(event.data)
+    if raw_path:
+        if raw_path.lower().endswith((".mp4", ".mkv", ".avi", ".mov", ".flv", ".webm", ".m4v")):
+            video_path_var.set(raw_path)
+            status_label.config(text="Loaded Video file via Drag & Drop", fg="green")
+        else:
+            messagebox.showwarning("Invalid File", "Please drop a valid video file.")
+
+
 def get_current_style_config():
     font_name = style_font_var.get().strip() or "Vazirmatn"
     try:
@@ -180,7 +242,6 @@ def get_current_style_config():
         "shadow": shadow_w,
         "alignment": alignment,
     }
-
 
 
 def update_preview(*args):
@@ -402,14 +463,39 @@ def process_video_burnin():
         messagebox.showerror("Error", str(e))
 
 
+def format_path_display(path, max_len=30):
+    """Shortens long file paths for display so they fit inside UI frames cleanly."""
+    if not path:
+        return ""
+    path = str(path).strip()
+    if len(path) <= max_len:
+        return path
+    filename = os.path.basename(path)
+    if len(filename) >= max_len - 4:
+        return "..." + filename[-(max_len - 4):]
+    dir_name = os.path.dirname(path)
+    avail = max_len - len(filename) - 4
+    return f"{dir_name[:avail]}.../{filename}"
+
+
 # --- GUI Setup ---
-root = tk.Tk()
+if HAS_DND:
+    root = TkinterDnD.Tk()
+else:
+    root = tk.Tk()
+
 root.title("Persian Subtitle Fixer & ASS Converter")
 root.geometry("550x620")
 root.resizable(False, False)
 
 srt_path_var = tk.StringVar()
 video_path_var = tk.StringVar()
+
+srt_display_var = tk.StringVar()
+video_display_var = tk.StringVar()
+
+srt_path_var.trace_add("write", lambda *a: srt_display_var.set(format_path_display(srt_path_var.get())))
+video_path_var.trace_add("write", lambda *a: video_display_var.set(format_path_display(video_path_var.get())))
 
 # Style Variables
 style_font_var = tk.StringVar(value="Vazirmatn")
@@ -430,34 +516,51 @@ align_map = {
 }
 
 # --- 1. File Selection Frame ---
-file_frame = tk.LabelFrame(root, text=" 1. Select Files ", padx=12, pady=8)
+file_frame = tk.LabelFrame(root, text=" 1. Select Files (Drag & Drop Supported) ", padx=12, pady=8)
 file_frame.pack(fill="x", padx=15, pady=6)
 
 # SRT Row
 tk.Label(file_frame, text="SRT File:").grid(row=0, column=0, sticky="w", pady=4)
-tk.Button(
+btn_srt_browse = tk.Button(
     file_frame,
     text="Browse...",
     command=lambda: srt_path_var.set(
         filedialog.askopenfilename(filetypes=[("SRT files", "*.srt")])
     ),
-).grid(row=0, column=1, padx=6, pady=4)
-tk.Label(file_frame, textvariable=srt_path_var, fg="gray", anchor="w", width=36).grid(
-    row=0, column=2, sticky="w", padx=6
 )
+btn_srt_browse.grid(row=0, column=1, padx=6, pady=4)
+
+lbl_srt = tk.Label(file_frame, textvariable=srt_display_var, fg="gray", anchor="w", width=30)
+lbl_srt.grid(row=0, column=2, sticky="w", padx=6)
 
 # Video Row
 tk.Label(file_frame, text="Video File:").grid(row=1, column=0, sticky="w", pady=4)
-tk.Button(
+btn_video_browse = tk.Button(
     file_frame,
     text="Browse...",
     command=lambda: video_path_var.set(
         filedialog.askopenfilename(filetypes=[("Video files", "*.mp4 *.mkv *.avi")])
     ),
-).grid(row=1, column=1, padx=6, pady=4)
-tk.Label(file_frame, textvariable=video_path_var, fg="gray", anchor="w", width=36).grid(
-    row=1, column=2, sticky="w", padx=6
 )
+btn_video_browse.grid(row=1, column=1, padx=6, pady=4)
+
+lbl_video = tk.Label(file_frame, textvariable=video_display_var, fg="gray", anchor="w", width=30)
+lbl_video.grid(row=1, column=2, sticky="w", padx=6)
+
+
+# Register Drag & Drop targets
+if HAS_DND:
+    root.drop_target_register(DND_FILES)
+    root.dnd_bind("<<Drop>>", handle_file_drop)
+
+    file_frame.drop_target_register(DND_FILES)
+    file_frame.dnd_bind("<<Drop>>", handle_file_drop)
+
+    lbl_srt.drop_target_register(DND_FILES)
+    lbl_srt.dnd_bind("<<Drop>>", handle_srt_drop)
+
+    lbl_video.drop_target_register(DND_FILES)
+    lbl_video.dnd_bind("<<Drop>>", handle_video_drop)
 
 
 # --- 2. Subtitle Styling Frame (2 settings per row) ---
@@ -551,7 +654,6 @@ for var in (
 align_combo.bind("<<ComboboxSelected>>", update_preview)
 
 
-
 # --- 4. Actions Frame ---
 actions_frame = tk.LabelFrame(root, text=" Actions ", padx=12, pady=10)
 actions_frame.pack(fill="x", padx=15, pady=8)
@@ -576,11 +678,10 @@ tk.Button(
     actions_frame,
     text="Burn-in Video",
     width=13,
-    bg="#4CAF50",
-    fg="white",
     font=("Tahoma", 9, "bold"),
     command=process_video_burnin,
 ).pack(side="left", padx=8, expand=True)
+
 
 # --- 5. Status Label ---
 status_label = tk.Label(root, text="", font=("Tahoma", 9))
