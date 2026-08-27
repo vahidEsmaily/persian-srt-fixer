@@ -147,6 +147,46 @@ python3 main.py --srt input.srt --fix-srt -o /path/to/output_subtitle.srt
 
 ---
 
+## 🛠️ ساخت فایل اجرایی (Executable) به صورت لوکال
+
+اگر می‌خواهید برنامه را به یک فایل اجرایی مستقل (بدون نیاز به نصب پایتون توسط کاربر نهایی) تبدیل کنید، می‌توانید با استفاده از **PyInstaller** در سیستم‌عامل خود اقدام به ساخت فایل کنید.
+
+> **نکته:** ابزار PyInstaller فایل اجرایی را برای همان سیستم‌عاملی که دستور روی آن اجرا می‌شود خروجی می‌دهد (مثلاً برای ساخت فایل `.exe` ویندوز، باید دستور در محیط ویندوز اجرا شود).
+
+### ۱. نصب PyInstaller
+ابتدا ابزار PyInstaller را نصب کنید:
+```bash
+pip install pyinstaller
+```
+
+### ۲. دستور ساخت در سیستم‌عامل‌های مختلف
+
+#### 🪟 ویندوز (Windows)
+در محیط Command Prompt یا PowerShell ویندوز:
+```cmd
+pyinstaller --noconfirm --onefile --windowed --collect-all tkinterdnd2 --name "persian-srt-fixer-win" main.py
+```
+*فایل خروجی: `dist/persian-srt-fixer-win.exe`*
+
+#### 🍏 مک (macOS)
+در محیط Terminal مک:
+```bash
+pyinstaller --noconfirm --onefile --windowed --collect-all tkinterdnd2 --name "persian-srt-fixer-mac" main.py
+```
+*فایل خروجی: `dist/persian-srt-fixer-mac`*
+
+#### 🐧 لینوکس (Linux - Ubuntu/Debian/...)
+در محیط Terminal لینوکس:
+```bash
+# اطمینان از نصب بودن tkinter
+sudo apt install python3-tk
+
+pyinstaller --noconfirm --onefile --windowed --collect-all tkinterdnd2 --name "persian-srt-fixer-linux" main.py
+```
+*فایل خروجی: `dist/persian-srt-fixer-linux`*
+
+---
+
 ## 📜 پروانه (License)
 
 این پروژه تحت پروانه MIT منتشر شده است.
