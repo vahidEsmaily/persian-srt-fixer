@@ -2,13 +2,24 @@ import os
 import re
 import subprocess
 import tkinter as tk
-from tkinter import filedialog, messagebox
+from tkinter import colorchooser, filedialog, messagebox, ttk
 
 # --- Unicode BiDi Controls ---
 RLI = "\u2067"  # Right-to-Left Isolate
 LRI = "\u2066"  # Left-to-Right Isolate
 PDI = "\u2069"  # Pop Directional Isolate
 ENGLISH_PATTERN = re.compile(r"([a-zA-Z0-9\s\-_:\.]+[a-zA-Z0-9])")
+
+
+def hex_to_ass_color(hex_color, alpha="00"):
+    """Converts HTML hex color (#RRGGBB) to ASS color format (&HAABBGGRR)."""
+    if not hex_color:
+        return f"&H{alpha}FFFFFF"
+    hex_color = hex_color.lstrip("#")
+    if len(hex_color) == 6:
+        r, g, b = hex_color[0:2], hex_color[2:4], hex_color[4:6]
+        return f"&H{alpha}{b}{g}{r}".upper()
+    return f"&H{alpha}FFFFFF"
 
 
 def fix_srt_bidi(input_path, output_path):
@@ -36,9 +47,27 @@ def fix_srt_bidi(input_path, output_path):
         f.writelines(fixed_lines)
 
 
-def convert_srt_to_ass(input_srt, output_ass):
-    """Converts SRT subtitles to ASS format with BiDi fixes and standard RTL styling."""
-    ass_header = """[Script Info]
+def get_default_style_config():
+    return {
+        "fontname": "Vazirmatn",
+        "ffmpeg_fontsize": 24,
+        "ass_fontsize": 48,
+        "primary_colour": "&H0000FFFF",  # Yellow
+        "outline_colour": "&H00000000",  # Black
+        "back_colour": "&H80000000",     # Translucent Black
+        "border_style": 1,
+        "outline": 2,
+        "shadow": 1,
+        "alignment": 2,
+    }
+
+
+def convert_srt_to_ass(input_srt, output_ass, style_config=None):
+    """Converts SRT subtitles to ASS format with BiDi fixes and custom styling."""
+    if style_config is None:
+        style_config = get_default_style_config()
+
+    ass_header = f"""[Script Info]
 ScriptType: v4.00+
 Approximated Transaction Time: 0
 PlayResX: 1920
@@ -46,7 +75,7 @@ PlayResY: 1080
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Arial,54,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,2,10,10,30,1
+Style: Default,{style_config['fontname']},{style_config['ass_fontsize']},{style_config['primary_colour']},&H000000FF,{style_config['outline_colour']},{style_config['back_colour']},0,0,0,0,100,100,0,0,{style_config['border_style']},{style_config['outline']},{style_config['shadow']},{style_config['alignment']},50,50,30,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -101,7 +130,161 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         f.writelines(ass_lines)
 
 
-# --- GUI Event Handlers ---
+# --- GUI Event Handlers & Helpers ---
+
+def get_current_style_config():
+    font_name = style_font_var.get().strip() or "Vazirmatn"
+    try:
+        font_size = int(style_size_var.get())
+    except ValueError:
+        font_size = 24
+
+    primary_hex = style_color_var.get()
+    outline_hex = style_outline_var.get()
+    back_hex = style_back_var.get()
+    border_style = int(style_border_var.get())
+
+    try:
+        outline_w = int(style_outline_w_var.get())
+    except ValueError:
+        outline_w = 2
+
+    try:
+        shadow_w = int(style_shadow_w_var.get())
+    except ValueError:
+        shadow_w = 1
+
+    alignment = align_map.get(style_align_var.get(), 2)
+
+    # According to ASS Specification:
+    # When BorderStyle = 3 (Opaque Box):
+    # OutlineColour is the box fill color, and BackColour is the box border color.
+    # Setting both to Box Color prevents ASS from drawing a second contrasting outline around the box.
+    if border_style == 3:
+        box_color_ass = hex_to_ass_color(back_hex, "80")   # Box Color
+        outline_color_ass = box_color_ass
+        back_color_ass = box_color_ass
+    else:
+        outline_color_ass = hex_to_ass_color(outline_hex, "00")  # Outline Color
+        back_color_ass = hex_to_ass_color(back_hex, "99")
+
+    return {
+        "fontname": font_name,
+        "ffmpeg_fontsize": font_size,
+        "ass_fontsize": font_size * 2,
+        "primary_colour": hex_to_ass_color(primary_hex, "00"),
+        "outline_colour": outline_color_ass,
+        "back_colour": back_color_ass,
+        "border_style": border_style,
+        "outline": outline_w,
+        "shadow": shadow_w,
+        "alignment": alignment,
+    }
+
+
+
+def update_preview(*args):
+    """Renders real-time live preview of subtitle styling on dark background canvas."""
+    if 'preview_canvas' not in globals():
+        return
+
+    preview_canvas.delete("all")
+
+    cw = preview_canvas.winfo_width() or 500
+    ch = preview_canvas.winfo_height() or 75
+    cx, cy = cw / 2, ch / 2
+
+    font_name = style_font_var.get().strip() or "Vazirmatn"
+    try:
+        raw_size = int(style_size_var.get())
+        font_size = max(12, min(28, raw_size))
+    except ValueError:
+        font_size = 18
+
+    text_color = style_color_var.get() or "#FFFF00"
+    outline_color = style_outline_var.get() or "#000000"
+    box_color = style_back_var.get() or "#000000"
+    border_style = int(style_border_var.get())
+
+    try:
+        outline_w = max(0, min(6, int(style_outline_w_var.get())))
+    except ValueError:
+        outline_w = 2
+
+    try:
+        shadow_w = max(0, min(6, int(style_shadow_w_var.get())))
+    except ValueError:
+        shadow_w = 1
+
+    sample_text = "Sample Subtitle Text 123"
+    font_tuple = (font_name, font_size, "bold")
+
+    if border_style == 3:  # Opaque Box
+        txt_id = preview_canvas.create_text(cx, cy, text=sample_text, font=font_tuple, fill=text_color)
+        bbox = preview_canvas.bbox(txt_id)
+        if bbox:
+            pad = 6
+            bg_rect = preview_canvas.create_rectangle(
+                bbox[0] - pad, bbox[1] - pad, bbox[2] + pad, bbox[3] + pad,
+                fill=box_color, outline=""
+            )
+            preview_canvas.tag_lower(bg_rect, txt_id)
+    else:  # Outline & Shadow (Style 1)
+        # 1. Shadow
+        if shadow_w > 0:
+            for s in range(1, shadow_w + 1):
+                preview_canvas.create_text(cx + s, cy + s, text=sample_text, font=font_tuple, fill=outline_color)
+
+        # 2. Outline
+        if outline_w > 0:
+            for dx in range(-outline_w, outline_w + 1):
+                for dy in range(-outline_w, outline_w + 1):
+                    if dx != 0 or dy != 0:
+                        preview_canvas.create_text(cx + dx, cy + dy, text=sample_text, font=font_tuple, fill=outline_color)
+
+        # 3. Main Text
+        preview_canvas.create_text(cx, cy, text=sample_text, font=font_tuple, fill=text_color)
+
+
+def pick_color(var_to_update, color_box, title):
+    current = var_to_update.get()
+    color = colorchooser.askcolor(initialcolor=current, title=title)
+    if color and color[1]:
+        hex_val = color[1].upper()
+        var_to_update.set(hex_val)
+        color_box.config(bg=hex_val)
+        update_preview()
+
+
+def create_color_picker(parent, var_to_update, title):
+    """Creates a macOS-compatible color picker using tk.Label for accurate color display."""
+    frame = tk.Frame(parent)
+    color_box = tk.Label(
+        frame,
+        text="   ",
+        bg=var_to_update.get(),
+        relief="solid",
+        bd=1,
+        width=3,
+        cursor="hand2",
+    )
+    color_box.pack(side="left", padx=2)
+
+    hex_label = tk.Label(
+        frame,
+        textvariable=var_to_update,
+        font=("Consolas", 8),
+        width=8,
+        anchor="w",
+        cursor="hand2",
+    )
+    hex_label.pack(side="left", padx=2)
+
+    color_box.bind("<Button-1>", lambda e: pick_color(var_to_update, color_box, title))
+    hex_label.bind("<Button-1>", lambda e: pick_color(var_to_update, color_box, title))
+
+    return frame
+
 
 def process_fix_srt_only():
     srt_file = srt_path_var.get()
@@ -150,7 +333,8 @@ def process_export_ass_only():
     try:
         status_label.config(text="Converting SRT to ASS...", fg="blue")
         root.update()
-        convert_srt_to_ass(srt_file, output_ass)
+        style_config = get_current_style_config()
+        convert_srt_to_ass(srt_file, output_ass, style_config=style_config)
         status_label.config(text="ASS conversion successful!", fg="green")
         messagebox.showinfo("Success", f"ASS Subtitle saved:\n\n{output_ass}")
     except Exception as e:
@@ -177,14 +361,28 @@ def process_video_burnin():
         status_label.config(text="Burning in subtitles with FFmpeg...", fg="blue")
         root.update()
 
-        # Run FFmpeg command with standard Persian font styling
+        style_config = get_current_style_config()
+        force_style_str = (
+            f"Fontname={style_config['fontname']},"
+            f"FontSize={style_config['ffmpeg_fontsize']},"
+            f"Alignment={style_config['alignment']},"
+            f"PrimaryColour={style_config['primary_colour']},"
+            f"OutlineColour={style_config['outline_colour']},"
+            f"BackColour={style_config['back_colour']},"
+            f"BorderStyle={style_config['border_style']},"
+            f"Outline={style_config['outline']},"
+            f"Shadow={style_config['shadow']},"
+            f"MarginL=50,MarginR=50,MarginV=15"
+        )
+
+        # Run FFmpeg command with configured subtitle styling
         cmd = [
             "ffmpeg",
             "-y",
             "-i",
             video_file,
             "-vf",
-            f"subtitles='{fixed_srt}':force_style='Fontname=Vazirmatn,FontSize=24,Alignment=2,PrimaryColour=&H0000FFFF,OutlineColour=&H00000000,BackColour=&H99000000,BorderStyle=1,Outline=2,Shadow=1,MarginL=50,MarginR=50,MarginV=10'",
+            f"subtitles='{fixed_srt}':force_style='{force_style_str}'",
             "-c:v",
             "libx264",
             "-crf",
@@ -207,78 +405,187 @@ def process_video_burnin():
 # --- GUI Setup ---
 root = tk.Tk()
 root.title("Persian Subtitle Fixer & ASS Converter")
-root.geometry("540x320")
+root.geometry("550x620")
 root.resizable(False, False)
 
 srt_path_var = tk.StringVar()
 video_path_var = tk.StringVar()
 
-# SRT File Selection Frame
-srt_frame = tk.LabelFrame(root, text=" 1. Select SRT Subtitle ", padx=10, pady=5)
-srt_frame.pack(fill="x", padx=15, pady=8)
+# Style Variables
+style_font_var = tk.StringVar(value="Vazirmatn")
+style_size_var = tk.IntVar(value=24)
+style_color_var = tk.StringVar(value="#FFFF00")        # Yellow
+style_outline_var = tk.StringVar(value="#000000")      # Black
+style_back_var = tk.StringVar(value="#000000")         # Black
+style_border_var = tk.IntVar(value=1)                  # 1=Outline+Shadow, 3=Opaque Box
+style_outline_w_var = tk.IntVar(value=2)
+style_shadow_w_var = tk.IntVar(value=1)
+style_align_var = tk.StringVar(value="Bottom Center")
 
+align_map = {
+    "Bottom Center": 2,
+    "Top Center": 8,
+    "Bottom Left": 1,
+    "Bottom Right": 3,
+}
+
+# --- 1. File Selection Frame ---
+file_frame = tk.LabelFrame(root, text=" 1. Select Files ", padx=12, pady=8)
+file_frame.pack(fill="x", padx=15, pady=6)
+
+# SRT Row
+tk.Label(file_frame, text="SRT File:").grid(row=0, column=0, sticky="w", pady=4)
 tk.Button(
-    srt_frame,
-    text="Browse SRT...",
+    file_frame,
+    text="Browse...",
     command=lambda: srt_path_var.set(
         filedialog.askopenfilename(filetypes=[("SRT files", "*.srt")])
     ),
-).pack(side="left")
-
-tk.Label(srt_frame, textvariable=srt_path_var, fg="gray", anchor="w").pack(
-    side="left", padx=10, fill="x", expand=True
+).grid(row=0, column=1, padx=6, pady=4)
+tk.Label(file_frame, textvariable=srt_path_var, fg="gray", anchor="w", width=36).grid(
+    row=0, column=2, sticky="w", padx=6
 )
 
-# Video File Selection Frame
-video_frame = tk.LabelFrame(root, text=" 2. Select Video (Optional for Video Burn-in) ", padx=10, pady=5)
-video_frame.pack(fill="x", padx=15, pady=8)
-
+# Video Row
+tk.Label(file_frame, text="Video File:").grid(row=1, column=0, sticky="w", pady=4)
 tk.Button(
-    video_frame,
-    text="Browse Video...",
+    file_frame,
+    text="Browse...",
     command=lambda: video_path_var.set(
         filedialog.askopenfilename(filetypes=[("Video files", "*.mp4 *.mkv *.avi")])
     ),
-).pack(side="left")
-
-tk.Label(video_frame, textvariable=video_path_var, fg="gray", anchor="w").pack(
-    side="left", padx=10, fill="x", expand=True
+).grid(row=1, column=1, padx=6, pady=4)
+tk.Label(file_frame, textvariable=video_path_var, fg="gray", anchor="w", width=36).grid(
+    row=1, column=2, sticky="w", padx=6
 )
 
-# Actions Frame
-actions_frame = tk.LabelFrame(root, text=" Actions ", padx=10, pady=10)
+
+# --- 2. Subtitle Styling Frame (2 settings per row) ---
+style_frame = tk.LabelFrame(root, text=" 2. Subtitle Settings ", padx=12, pady=10)
+style_frame.pack(fill="x", padx=15, pady=6)
+
+# Row 0: Font Name (Left) | Font Size (Right)
+tk.Label(style_frame, text="Font Name:").grid(row=0, column=0, sticky="w", pady=6)
+font_entry = tk.Entry(
+    style_frame,
+    textvariable=style_font_var,
+    width=15,
+)
+font_entry.grid(row=0, column=1, sticky="w", padx=(5, 20), pady=6)
+
+tk.Label(style_frame, text="Font Size:").grid(row=0, column=2, sticky="w", pady=6)
+tk.Spinbox(style_frame, from_=10, to=72, textvariable=style_size_var, width=5).grid(
+    row=0, column=3, sticky="w", padx=5, pady=6
+)
+
+# Row 1: Subtitle Position (Left) | Style Type (Right)
+tk.Label(style_frame, text="Position:").grid(row=1, column=0, sticky="w", pady=6)
+align_combo = ttk.Combobox(
+    style_frame,
+    textvariable=style_align_var,
+    values=list(align_map.keys()),
+    width=13,
+    state="readonly",
+)
+align_combo.grid(row=1, column=1, sticky="w", padx=(5, 20), pady=6)
+
+tk.Label(style_frame, text="Style Type:").grid(row=1, column=2, sticky="w", pady=6)
+radio_frame = tk.Frame(style_frame)
+radio_frame.grid(row=1, column=3, sticky="w", pady=6)
+tk.Radiobutton(
+    radio_frame, text="Outline", variable=style_border_var, value=1, command=update_preview
+).pack(side="left")
+tk.Radiobutton(
+    radio_frame, text="Box", variable=style_border_var, value=3, command=update_preview
+).pack(side="left", padx=4)
+
+# Row 2: Text Color (Left) | Outline Color (Right)
+tk.Label(style_frame, text="Text Color:").grid(row=2, column=0, sticky="w", pady=6)
+create_color_picker(style_frame, style_color_var, "Choose Text Color").grid(
+    row=2, column=1, sticky="w", padx=(5, 20), pady=6
+)
+
+tk.Label(style_frame, text="Outline Color:").grid(row=2, column=2, sticky="w", pady=6)
+create_color_picker(style_frame, style_outline_var, "Choose Outline Color").grid(
+    row=2, column=3, sticky="w", padx=5, pady=6
+)
+
+# Row 3: Box Color (Left) | Outline / Shadow Width (Right)
+tk.Label(style_frame, text="Box Color:").grid(row=3, column=0, sticky="w", pady=4)
+create_color_picker(style_frame, style_back_var, "Choose Box Color").grid(
+    row=3, column=1, sticky="w", padx=(5, 20), pady=6
+)
+
+tk.Label(style_frame, text="Outline / Shadow:").grid(row=3, column=2, sticky="w", pady=6)
+thickness_frame = tk.Frame(style_frame)
+thickness_frame.grid(row=3, column=3, sticky="w", pady=6)
+tk.Spinbox(thickness_frame, from_=0, to=8, textvariable=style_outline_w_var, width=3).pack(side="left")
+tk.Label(thickness_frame, text="/").pack(side="left", padx=3)
+tk.Spinbox(thickness_frame, from_=0, to=8, textvariable=style_shadow_w_var, width=3).pack(side="left")
+
+
+# --- 3. Live Subtitle Preview Frame ---
+preview_frame = tk.LabelFrame(root, text=" 3. Subtitle Live Preview ", padx=10, pady=8)
+preview_frame.pack(fill="x", padx=15, pady=6)
+
+preview_canvas = tk.Canvas(
+    preview_frame, bg="#1E1E1E", height=75, highlightthickness=1, highlightbackground="#333333"
+)
+preview_canvas.pack(fill="x", expand=True)
+preview_canvas.bind("<Configure>", lambda e: update_preview())
+
+# Attach trace callbacks to all variables for automatic live preview updates
+for var in (
+    style_font_var,
+    style_size_var,
+    style_color_var,
+    style_outline_var,
+    style_back_var,
+    style_border_var,
+    style_outline_w_var,
+    style_shadow_w_var,
+    style_align_var,
+):
+    var.trace_add("write", update_preview)
+
+align_combo.bind("<<ComboboxSelected>>", update_preview)
+
+
+
+# --- 4. Actions Frame ---
+actions_frame = tk.LabelFrame(root, text=" Actions ", padx=12, pady=10)
 actions_frame.pack(fill="x", padx=15, pady=8)
 
 tk.Button(
     actions_frame,
     text="Fix SRT",
-    width=14,
+    width=13,
     font=("Tahoma", 9, "bold"),
     command=process_fix_srt_only,
-).pack(side="left", padx=5, expand=True)
+).pack(side="left", padx=8, expand=True)
 
 tk.Button(
     actions_frame,
     text="Export ASS",
-    width=14,
+    width=13,
     font=("Tahoma", 9, "bold"),
     command=process_export_ass_only,
-).pack(side="left", padx=5, expand=True)
+).pack(side="left", padx=8, expand=True)
 
 tk.Button(
     actions_frame,
     text="Burn-in Video",
-    width=14,
+    width=13,
     bg="#4CAF50",
     fg="white",
     font=("Tahoma", 9, "bold"),
     command=process_video_burnin,
-).pack(side="left", padx=5, expand=True)
+).pack(side="left", padx=8, expand=True)
 
-# Status Label
+# --- 5. Status Label ---
 status_label = tk.Label(root, text="", font=("Tahoma", 9))
-status_label.pack(pady=5)
+status_label.pack(pady=6)
 
 if __name__ == "__main__":
+    root.after(100, update_preview)
     root.mainloop()
-
