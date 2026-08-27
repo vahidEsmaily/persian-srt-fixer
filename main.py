@@ -78,6 +78,9 @@ def get_default_style_config():
         "outline": 2,
         "shadow": 1,
         "alignment": 2,
+        "margin_v": 30,
+        "margin_l": 50,
+        "margin_r": 50,
     }
 
 
@@ -94,7 +97,7 @@ PlayResY: 1080
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,{style_config['fontname']},{style_config['ass_fontsize']},{style_config['primary_colour']},&H000000FF,{style_config['outline_colour']},{style_config['back_colour']},0,0,0,0,100,100,0,0,{style_config['border_style']},{style_config['outline']},{style_config['shadow']},{style_config['alignment']},50,50,30,1
+Style: Default,{style_config['fontname']},{style_config['ass_fontsize']},{style_config['primary_colour']},&H000000FF,{style_config['outline_colour']},{style_config['back_colour']},0,0,0,0,100,100,0,0,{style_config['border_style']},{style_config['outline']},{style_config['shadow']},{style_config['alignment']},{style_config['margin_l']},{style_config['margin_r']},{style_config['margin_v']},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -218,6 +221,9 @@ def run_cli(args):
         "outline": args.outline_width,
         "shadow": args.shadow,
         "alignment": alignment,
+        "margin_v": args.margin_v,
+        "margin_l": args.margin_lr,
+        "margin_r": args.margin_lr,
     }
 
     if args.ass:
@@ -227,7 +233,6 @@ def run_cli(args):
         print(f"Converting '{args.srt}' -> '{out_ass}' (ASS format)...")
         convert_srt_to_ass(args.srt, out_ass, style_config=style_config)
         print(f"✅ Saved ASS Subtitle: {out_ass}")
-
 
     elif args.burn:
         if not args.video or not os.path.exists(args.video):
@@ -250,7 +255,9 @@ def run_cli(args):
             f"BorderStyle={style_config['border_style']},"
             f"Outline={style_config['outline']},"
             f"Shadow={style_config['shadow']},"
-            f"MarginL=50,MarginR=50,MarginV=15"
+            f"MarginL={style_config['margin_l']},"
+            f"MarginR={style_config['margin_r']},"
+            f"MarginV={style_config['margin_v']}"
         )
 
         cmd = [
@@ -274,7 +281,9 @@ def run_cli(args):
         print(f"✅ Saved Output Video: {out_video}")
 
     else:  # Default CLI action: Fix SRT
-        out_srt = args.output or os.path.join(os.path.dirname(args.srt), "fixed_bidi.srt")
+        base_s = os.path.splitext(args.srt)[0]
+        out_srt = args.output or (base_s + "_fixed.srt")
+        out_srt = ensure_single_extension(out_srt, ".srt")
         print(f"Fixing SRT subtitle '{args.srt}' -> '{out_srt}'...")
         fix_srt_bidi(args.srt, out_srt)
         print(f"✅ Saved Fixed SRT: {out_srt}")
@@ -366,6 +375,16 @@ def run_gui():
         except ValueError:
             shadow_w = 1
 
+        try:
+            margin_v = int(style_margin_v_var.get())
+        except ValueError:
+            margin_v = 30
+
+        try:
+            margin_lr = int(style_margin_lr_var.get())
+        except ValueError:
+            margin_lr = 50
+
         alignment = align_map.get(style_align_var.get(), 2)
 
         if border_style == 3:
@@ -387,6 +406,9 @@ def run_gui():
             "outline": outline_w,
             "shadow": shadow_w,
             "alignment": alignment,
+            "margin_v": margin_v,
+            "margin_l": margin_lr,
+            "margin_r": margin_lr,
         }
 
     def update_preview(*args):
@@ -549,7 +571,6 @@ def run_gui():
             status_label.config(text="Error converting to ASS!", fg="red")
             messagebox.showerror("Error", str(e))
 
-
     def process_video_burnin():
         srt_file = srt_path_var.get()
         video_file = video_path_var.get()
@@ -580,7 +601,9 @@ def run_gui():
                 f"BorderStyle={style_config['border_style']},"
                 f"Outline={style_config['outline']},"
                 f"Shadow={style_config['shadow']},"
-                f"MarginL=50,MarginR=50,MarginV=15"
+                f"MarginL={style_config['margin_l']},"
+                f"MarginR={style_config['margin_r']},"
+                f"MarginV={style_config['margin_v']}"
             )
 
             cmd = [
@@ -615,13 +638,14 @@ def run_gui():
         root = tk.Tk()
 
     root.title("Persian Subtitle Fixer & ASS Converter")
-    root.geometry("600x640")
-    root.minsize(580, 620)
+    root.geometry("600x670")
+    root.minsize(580, 650)
     root.resizable(True, True)
 
     global srt_path_var, video_path_var, status_label, preview_canvas
     global style_font_var, style_size_var, style_color_var, style_outline_var, style_back_var
     global style_border_var, style_outline_w_var, style_shadow_w_var, style_align_var
+    global style_margin_v_var, style_margin_lr_var
 
     srt_path_var = tk.StringVar()
     video_path_var = tk.StringVar()
@@ -641,6 +665,8 @@ def run_gui():
     style_outline_w_var = tk.IntVar(value=2)
     style_shadow_w_var = tk.IntVar(value=1)
     style_align_var = tk.StringVar(value="Bottom Center")
+    style_margin_v_var = tk.IntVar(value=30)
+    style_margin_lr_var = tk.IntVar(value=50)
 
     # --- 1. File Selection Frame ---
     file_frame = tk.LabelFrame(root, text=" 1. Select Files (Drag & Drop Supported) ", padx=12, pady=8)
@@ -693,6 +719,7 @@ def run_gui():
     style_frame.grid_columnconfigure(1, weight=1)
     style_frame.grid_columnconfigure(3, weight=1)
 
+    # Row 0: Font Name (Left) | Font Size (Right)
     tk.Label(style_frame, text="Font Name:").grid(row=0, column=0, sticky="w", pady=6)
     font_entry = tk.Entry(style_frame, textvariable=style_font_var, width=13)
     font_entry.grid(row=0, column=1, sticky="w", padx=(4, 12), pady=6)
@@ -702,6 +729,7 @@ def run_gui():
         row=0, column=3, sticky="w", padx=4, pady=6
     )
 
+    # Row 1: Subtitle Position (Left) | Style Type (Right)
     tk.Label(style_frame, text="Position:").grid(row=1, column=0, sticky="w", pady=6)
     align_combo = ttk.Combobox(
         style_frame,
@@ -722,6 +750,7 @@ def run_gui():
         radio_frame, text="Box", variable=style_border_var, value=3, command=update_preview
     ).pack(side="left", padx=4)
 
+    # Row 2: Text Color (Left) | Outline Color (Right)
     tk.Label(style_frame, text="Text Color:").grid(row=2, column=0, sticky="w", pady=6)
     create_color_picker(style_frame, style_color_var, "Choose Text Color").grid(
         row=2, column=1, sticky="w", padx=(4, 12), pady=6
@@ -732,6 +761,7 @@ def run_gui():
         row=2, column=3, sticky="w", padx=4, pady=6
     )
 
+    # Row 3: Box Color (Left) | Thickness (Right)
     tk.Label(style_frame, text="Box Color:").grid(row=3, column=0, sticky="w", pady=6)
     create_color_picker(style_frame, style_back_var, "Choose Box Color").grid(
         row=3, column=1, sticky="w", padx=(4, 12), pady=6
@@ -743,6 +773,17 @@ def run_gui():
     tk.Spinbox(thickness_frame, from_=0, to=8, textvariable=style_outline_w_var, width=3).pack(side="left")
     tk.Label(thickness_frame, text="/").pack(side="left", padx=3)
     tk.Spinbox(thickness_frame, from_=0, to=8, textvariable=style_shadow_w_var, width=3).pack(side="left")
+
+    # Row 4: Margin Vertical (Left) | Margin Side (Right)
+    tk.Label(style_frame, text="Margin Vertical (V):").grid(row=4, column=0, sticky="w", pady=6)
+    tk.Spinbox(style_frame, from_=0, to=250, textvariable=style_margin_v_var, width=5).grid(
+        row=4, column=1, sticky="w", padx=(4, 12), pady=6
+    )
+
+    tk.Label(style_frame, text="Margin Side (L/R):").grid(row=4, column=2, sticky="w", pady=6)
+    tk.Spinbox(style_frame, from_=0, to=250, textvariable=style_margin_lr_var, width=5).grid(
+        row=4, column=3, sticky="w", padx=4, pady=6
+    )
 
     # --- 3. Live Subtitle Preview Frame ---
     preview_frame = tk.LabelFrame(root, text=" 3. Subtitle Live Preview ", padx=10, pady=8)
@@ -764,6 +805,8 @@ def run_gui():
         style_outline_w_var,
         style_shadow_w_var,
         style_align_var,
+        style_margin_v_var,
+        style_margin_lr_var,
     ):
         var.trace_add("write", update_preview)
 
@@ -817,14 +860,13 @@ Examples:
      python3 main.py --srt input.srt --fix-srt
 
   2. Convert SRT to ASS format with custom font and styling:
-     python3 main.py --srt input.srt --ass --font "Vazirmatn" --size 24 --text-color "#FFFF00"
+     python3 main.py --srt input.srt --ass --font "Vazirmatn" --size 24 --text-color "#FFFF00" --margin-v 30
 
   3. Burn subtitles into MP4 video with opaque box background:
-     python3 main.py --srt input.srt --video input.mp4 --burn --style-type box --box-color "#000000"
+     python3 main.py --srt input.srt --video input.mp4 --burn --style-type box --box-color "#000000" --margin-v 20
 
   4. Launch GUI mode:
      python3 main.py --gui
-
         """,
     )
 
@@ -845,6 +887,8 @@ Examples:
     parser.add_argument("--outline-width", type=int, default=2, help="Outline border width (default: 2)")
     parser.add_argument("--shadow", type=int, default=1, help="Shadow size (default: 1)")
     parser.add_argument("--align", type=str, default="bottom-center", help="Position alignment (default: bottom-center)")
+    parser.add_argument("--margin-v", type=int, default=30, help="Vertical margin from top/bottom screen edge (default: 30)")
+    parser.add_argument("--margin-lr", type=int, default=50, help="Left/Right side margins (default: 50)")
 
     parser.add_argument("--gui", action="store_true", help="Force launch GUI mode")
 
