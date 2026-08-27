@@ -1,0 +1,65 @@
+name: Build Executables for Multi-Platform
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            artifact_name: Windows Executable
+            asset_name: persian-srt-fixer-win.exe
+            build_cmd: pyinstaller --noconfirm --onefile --windowed --collect-all tkinterdnd2 --name "persian-srt-fixer-win" main.py
+            output_file: dist/persian-srt-fixer-win.exe
+
+          - os: macos-latest
+            artifact_name: macOS Binary
+            asset_name: persian-srt-fixer-mac
+            build_cmd: pyinstaller --noconfirm --onefile --windowed --collect-all tkinterdnd2 --name "persian-srt-fixer-mac" main.py
+            output_file: dist/persian-srt-fixer-mac
+
+          - os: ubuntu-latest
+            artifact_name: Linux Binary
+            asset_name: persian-srt-fixer-linux
+            build_cmd: pyinstaller --noconfirm --onefile --windowed --collect-all tkinterdnd2 --name "persian-srt-fixer-linux" main.py
+            output_file: dist/persian-srt-fixer-linux
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller
+          pip install -r requirements.txt
+
+      - name: Build Executable with PyInstaller
+        run: ${{ matrix.build_cmd }}
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.output_file }}
+
+      - name: Upload to GitHub Release
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: ${{ matrix.output_file }}
