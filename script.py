@@ -485,8 +485,9 @@ else:
     root = tk.Tk()
 
 root.title("Persian Subtitle Fixer & ASS Converter")
-root.geometry("550x620")
-root.resizable(False, False)
+root.geometry("600x640")
+root.minsize(580, 620)
+root.resizable(True, True)
 
 srt_path_var = tk.StringVar()
 video_path_var = tk.StringVar()
@@ -518,6 +519,7 @@ align_map = {
 # --- 1. File Selection Frame ---
 file_frame = tk.LabelFrame(root, text=" 1. Select Files (Drag & Drop Supported) ", padx=12, pady=8)
 file_frame.pack(fill="x", padx=15, pady=6)
+file_frame.grid_columnconfigure(2, weight=1)
 
 # SRT Row
 tk.Label(file_frame, text="SRT File:").grid(row=0, column=0, sticky="w", pady=4)
@@ -531,7 +533,7 @@ btn_srt_browse = tk.Button(
 btn_srt_browse.grid(row=0, column=1, padx=6, pady=4)
 
 lbl_srt = tk.Label(file_frame, textvariable=srt_display_var, fg="gray", anchor="w", width=30)
-lbl_srt.grid(row=0, column=2, sticky="w", padx=6)
+lbl_srt.grid(row=0, column=2, sticky="ew", padx=6)
 
 # Video Row
 tk.Label(file_frame, text="Video File:").grid(row=1, column=0, sticky="w", pady=4)
@@ -545,8 +547,7 @@ btn_video_browse = tk.Button(
 btn_video_browse.grid(row=1, column=1, padx=6, pady=4)
 
 lbl_video = tk.Label(file_frame, textvariable=video_display_var, fg="gray", anchor="w", width=30)
-lbl_video.grid(row=1, column=2, sticky="w", padx=6)
-
+lbl_video.grid(row=1, column=2, sticky="ew", padx=6)
 
 # Register Drag & Drop targets
 if HAS_DND:
@@ -563,22 +564,25 @@ if HAS_DND:
     lbl_video.dnd_bind("<<Drop>>", handle_video_drop)
 
 
-# --- 2. Subtitle Styling Frame (2 settings per row) ---
+# --- 2. Subtitle Styling Frame (Responsive 2 settings per row) ---
 style_frame = tk.LabelFrame(root, text=" 2. Subtitle Settings ", padx=12, pady=10)
 style_frame.pack(fill="x", padx=15, pady=6)
+
+style_frame.grid_columnconfigure(1, weight=1)
+style_frame.grid_columnconfigure(3, weight=1)
 
 # Row 0: Font Name (Left) | Font Size (Right)
 tk.Label(style_frame, text="Font Name:").grid(row=0, column=0, sticky="w", pady=6)
 font_entry = tk.Entry(
     style_frame,
     textvariable=style_font_var,
-    width=15,
+    width=13,
 )
-font_entry.grid(row=0, column=1, sticky="w", padx=(5, 20), pady=6)
+font_entry.grid(row=0, column=1, sticky="w", padx=(4, 12), pady=6)
 
 tk.Label(style_frame, text="Font Size:").grid(row=0, column=2, sticky="w", pady=6)
 tk.Spinbox(style_frame, from_=10, to=72, textvariable=style_size_var, width=5).grid(
-    row=0, column=3, sticky="w", padx=5, pady=6
+    row=0, column=3, sticky="w", padx=4, pady=6
 )
 
 # Row 1: Subtitle Position (Left) | Style Type (Right)
@@ -590,7 +594,7 @@ align_combo = ttk.Combobox(
     width=13,
     state="readonly",
 )
-align_combo.grid(row=1, column=1, sticky="w", padx=(5, 20), pady=6)
+align_combo.grid(row=1, column=1, sticky="w", padx=(4, 12), pady=6)
 
 tk.Label(style_frame, text="Style Type:").grid(row=1, column=2, sticky="w", pady=6)
 radio_frame = tk.Frame(style_frame)
@@ -605,18 +609,18 @@ tk.Radiobutton(
 # Row 2: Text Color (Left) | Outline Color (Right)
 tk.Label(style_frame, text="Text Color:").grid(row=2, column=0, sticky="w", pady=6)
 create_color_picker(style_frame, style_color_var, "Choose Text Color").grid(
-    row=2, column=1, sticky="w", padx=(5, 20), pady=6
+    row=2, column=1, sticky="w", padx=(4, 12), pady=6
 )
 
 tk.Label(style_frame, text="Outline Color:").grid(row=2, column=2, sticky="w", pady=6)
 create_color_picker(style_frame, style_outline_var, "Choose Outline Color").grid(
-    row=2, column=3, sticky="w", padx=5, pady=6
+    row=2, column=3, sticky="w", padx=4, pady=6
 )
 
 # Row 3: Box Color (Left) | Outline / Shadow Width (Right)
-tk.Label(style_frame, text="Box Color:").grid(row=3, column=0, sticky="w", pady=4)
+tk.Label(style_frame, text="Box Color:").grid(row=3, column=0, sticky="w", pady=6)
 create_color_picker(style_frame, style_back_var, "Choose Box Color").grid(
-    row=3, column=1, sticky="w", padx=(5, 20), pady=6
+    row=3, column=1, sticky="w", padx=(4, 12), pady=6
 )
 
 tk.Label(style_frame, text="Outline / Shadow:").grid(row=3, column=2, sticky="w", pady=6)
@@ -682,7 +686,6 @@ tk.Button(
     command=process_video_burnin,
 ).pack(side="left", padx=8, expand=True)
 
-
 # --- 5. Status Label ---
 status_label = tk.Label(root, text="", font=("Tahoma", 9))
 status_label.pack(pady=6)
@@ -690,3 +693,4 @@ status_label.pack(pady=6)
 if __name__ == "__main__":
     root.after(100, update_preview)
     root.mainloop()
+
