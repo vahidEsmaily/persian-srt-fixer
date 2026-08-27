@@ -149,6 +149,18 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         f.writelines(ass_lines)
 
 
+def ensure_single_extension(filepath, target_ext):
+    """Ensures filepath ends with target_ext exactly once, preventing double extensions like .ass.ass."""
+    if not filepath:
+        return filepath
+    target_ext = "." + target_ext.lstrip(".")
+    while filepath.lower().endswith(target_ext.lower() + target_ext.lower()):
+        filepath = filepath[:-len(target_ext)]
+    if not filepath.lower().endswith(target_ext.lower()):
+        filepath += target_ext
+    return filepath
+
+
 def format_path_display(path, max_len=30):
     """Shortens long file paths for display so they fit inside UI frames cleanly."""
     if not path:
@@ -209,10 +221,13 @@ def run_cli(args):
     }
 
     if args.ass:
-        out_ass = args.output or os.path.splitext(args.srt)[0] + "_fixed.ass"
+        base_s = os.path.splitext(args.srt)[0]
+        out_ass = args.output or (base_s + "_fixed.ass")
+        out_ass = ensure_single_extension(out_ass, ".ass")
         print(f"Converting '{args.srt}' -> '{out_ass}' (ASS format)...")
         convert_srt_to_ass(args.srt, out_ass, style_config=style_config)
         print(f"✅ Saved ASS Subtitle: {out_ass}")
+
 
     elif args.burn:
         if not args.video or not os.path.exists(args.video):
@@ -475,15 +490,21 @@ def run_gui():
             messagebox.showerror("Error", "Please select an SRT file first.")
             return
 
+        base_name = os.path.splitext(os.path.basename(srt_file))[0]
+        if base_name.lower().endswith(".srt"):
+            base_name = base_name[:-4]
+
         output_srt = filedialog.asksaveasfilename(
             title="Save Fixed SRT As",
             defaultextension=".srt",
             filetypes=[("SRT files", "*.srt")],
-            initialfile="fixed_bidi.srt",
+            initialfile=f"{base_name}_fixed",
             initialdir=os.path.dirname(srt_file),
         )
         if not output_srt:
             return
+
+        output_srt = ensure_single_extension(output_srt, ".srt")
 
         try:
             status_label.config(text="Fixing SRT subtitle...", fg="blue")
@@ -502,15 +523,20 @@ def run_gui():
             return
 
         base_name = os.path.splitext(os.path.basename(srt_file))[0]
+        if base_name.lower().endswith(".ass"):
+            base_name = base_name[:-4]
+
         output_ass = filedialog.asksaveasfilename(
             title="Save ASS Subtitle As",
             defaultextension=".ass",
             filetypes=[("ASS Subtitle files", "*.ass")],
-            initialfile=f"{base_name}_fixed.ass",
+            initialfile=f"{base_name}_fixed",
             initialdir=os.path.dirname(srt_file),
         )
         if not output_ass:
             return
+
+        output_ass = ensure_single_extension(output_ass, ".ass")
 
         try:
             status_label.config(text="Converting SRT to ASS...", fg="blue")
@@ -522,6 +548,7 @@ def run_gui():
         except Exception as e:
             status_label.config(text="Error converting to ASS!", fg="red")
             messagebox.showerror("Error", str(e))
+
 
     def process_video_burnin():
         srt_file = srt_path_var.get()
@@ -787,16 +814,17 @@ if __name__ == "__main__":
         epilog="""
 Examples:
   1. Fix Persian SRT subtitle BiDi direction:
-     python3 script.py --srt input.srt --fix-srt
+     python3 main.py --srt input.srt --fix-srt
 
   2. Convert SRT to ASS format with custom font and styling:
-     python3 script.py --srt input.srt --ass --font "Vazirmatn" --size 24 --text-color "#FFFF00"
+     python3 main.py --srt input.srt --ass --font "Vazirmatn" --size 24 --text-color "#FFFF00"
 
   3. Burn subtitles into MP4 video with opaque box background:
-     python3 script.py --srt input.srt --video input.mp4 --burn --style-type box --box-color "#000000"
+     python3 main.py --srt input.srt --video input.mp4 --burn --style-type box --box-color "#000000"
 
   4. Launch GUI mode:
-     python3 script.py --gui
+     python3 main.py --gui
+
         """,
     )
 
