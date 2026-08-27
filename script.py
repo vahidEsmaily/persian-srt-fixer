@@ -41,18 +41,18 @@ def process_video():
     video_file = video_path_var.get()
 
     if not srt_file or not video_file:
-        messagebox.showerror("خطا", "لطفاً هم فایل ویدیو و هم SRT را انتخاب کنید.")
+        messagebox.showerror("Error", "Please select both video and SRT files.")
         return
 
     fixed_srt = os.path.join(os.path.dirname(srt_file), "fixed_bidi.srt")
     output_video = os.path.join(os.path.dirname(video_file), "output_burned.mp4")
 
     try:
-        status_label.config(text="در حال اصلاح فایل زیرنویس...", fg="blue")
+        status_label.config(text="Fixing subtitle file...", fg="blue")
         root.update()
         fix_srt_bidi(srt_file, fixed_srt)
 
-        status_label.config(text="در حال Burn-in روی ویدیو با FFmpeg...", fg="blue")
+        status_label.config(text="Burning in subtitles with FFmpeg...", fg="blue")
         root.update()
 
         # اجرای دستور FFmpeg با تنظیم فونت استاندارد
@@ -74,19 +74,19 @@ def process_video():
 
         subprocess.run(cmd, check=True)
         status_label.config(
-            text="عملیات با موفقیت انجام شد!", fg="green"
+            text="Operation completed successfully!", fg="green"
         )
         messagebox.showinfo(
-            "موفقیت", f"فایلهای خروجی ذخیره شدند:\n\nویدیو: {output_video}"
+            "Success", f"Output files saved:\n\nVideo: {output_video}"
         )
     except Exception as e:
-        status_label.config(text="خطا در انجام عملیات!", fg="red")
-        messagebox.showerror("خطا", str(e))
+        status_label.config(text="Error performing operation!", fg="red")
+        messagebox.showerror("Error", str(e))
 
 
 # پنجره گرافیکی
 root = tk.Tk()
-root.title("اصلاح‌کننده زیرنویس فارسی و Burn-in")
+root.title("Persian Subtitle Fixer & Burn-in")
 root.geometry("500x250")
 
 srt_path_var = tk.StringVar()
@@ -95,7 +95,7 @@ video_path_var = tk.StringVar()
 # انتخاب فایل SRT
 tk.Button(
     root,
-    text="انتخاب فایل SRT",
+    text="Select SRT File",
     command=lambda: srt_path_var.set(
         filedialog.askopenfilename(filetypes=[("SRT files", "*.srt")])
     ),
@@ -105,7 +105,7 @@ tk.Label(root, textvariable=srt_path_var, fg="gray").pack()
 # انتخاب ویدیو
 tk.Button(
     root,
-    text="انتخاب فایل ویدیو",
+    text="Select Video File",
     command=lambda: video_path_var.set(
         filedialog.askopenfilename(filetypes=[("Video files", "*.mp4 *.mkv")])
     ),
@@ -115,7 +115,7 @@ tk.Label(root, textvariable=video_path_var, fg="gray").pack()
 # دکمه شروع
 tk.Button(
     root,
-    text="اصلاح و Burn-in ویدیو",
+    text="Fix and Burn-in Video",
     bg="#4CAF50",
     fg="white",
     font=("Tahoma", 10, "bold"),
