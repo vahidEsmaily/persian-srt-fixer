@@ -383,6 +383,17 @@ def run_gui():
     root.minsize(580, 650)
     root.resizable(True, True)
 
+    # --- Setup Window Icon ---
+    for icon_file in ["assets/icon.png", "assets/icon.svg"]:
+        icon_path = os.path.join(os.path.dirname(__file__), icon_file)
+        if os.path.exists(icon_path):
+            try:
+                app_icon = tk.PhotoImage(file=icon_path)
+                root.iconphoto(True, app_icon)
+                break
+            except Exception:
+                pass
+
     global srt_path_var, video_path_var, status_label, preview_canvas
     global style_font_var, style_size_var, style_color_var, style_outline_var, style_back_var
     global style_border_var, style_outline_w_var, style_shadow_w_var, style_align_var

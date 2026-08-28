@@ -154,6 +154,17 @@ def open_help_window(parent):
     help_win.geometry("640x530")
     help_win.minsize(580, 480)
 
+    # --- Setup Window Icon ---
+    for icon_file in ["assets/icon.png", "assets/icon.svg"]:
+        icon_path = os.path.join(os.path.dirname(__file__), icon_file)
+        if os.path.exists(icon_path):
+            try:
+                app_icon = tk.PhotoImage(file=icon_path)
+                help_win.iconphoto(True, app_icon)
+                break
+            except Exception:
+                pass
+
     current_lang = ["fa"]
 
     header_frame = tk.Frame(help_win, bg="#1E1E1E", padx=10, pady=8)
