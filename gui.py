@@ -1,6 +1,9 @@
 import os
+import re
 import subprocess
 import sys
+import threading
+import time
 
 from core import (
     convert_srt_to_ass,
@@ -236,6 +239,337 @@ class DashedDropBox:
             dash=dash_pattern,
             tags="border_rect",
         )
+
+
+def get_video_duration(video_path):
+    """Probe video duration in seconds using FFmpeg."""
+    try:
+        startupinfo = None
+        if sys.platform == "win32":
+            startupinfo = subprocess.STARTUPINFO()
+            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        result = subprocess.run(
+            ["ffmpeg", "-i", video_path],
+            stderr=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+            errors="ignore",
+            startupinfo=startupinfo,
+        )
+        match = re.search(r"Duration:\s*(\d+):(\d+):(\d+\.?\d*)", result.stderr)
+        if match:
+            hours, minutes, seconds = match.groups()
+            return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+    except Exception:
+        pass
+    return None
+
+
+def format_time(seconds):
+    """Format seconds into HH:MM:SS or MM:SS string."""
+    if seconds is None or seconds < 0:
+        return "--:--"
+    total_sec = int(seconds)
+    h = total_sec // 3600
+    m = (total_sec % 3600) // 60
+    s = total_sec % 60
+    if h > 0:
+        return f"{h:02d}:{m:02d}:{s:02d}"
+    return f"{m:02d}:{s:02d}"
+
+
+class FFmpegBurnProgressDialog:
+    """Modal Progress Dialog for FFmpeg video burn-in with progress bar, ETA, and cancellation."""
+
+    def __init__(self, parent, cmd, output_file, total_duration=None, on_finish=None):
+        self.parent = parent
+        self.cmd = cmd
+        self.output_file = output_file
+        self.total_duration = total_duration
+        self.on_finish = on_finish
+        self.is_cancelled = False
+        self.process = None
+        self.start_time = None
+        self.current_out_time_s = 0.0
+
+        self.dialog = tk.Toplevel(parent)
+        self.dialog.title("Burning Subtitles into Video")
+        self.dialog.geometry("460x220")
+        self.dialog.resizable(False, False)
+        self.dialog.transient(parent)
+        self.dialog.grab_set()
+
+        self.center_window()
+        self.dialog.protocol("WM_DELETE_WINDOW", self.on_cancel)
+
+        # Dialog UI Layout
+        main_frame = tk.Frame(self.dialog, padx=20, pady=15)
+        main_frame.pack(fill="both", expand=True)
+
+        self.title_lbl = tk.Label(
+            main_frame,
+            text="Burning subtitles into video with FFmpeg...",
+            font=("Tahoma", 10, "bold"),
+            fg="#1976D2",
+        )
+        self.title_lbl.pack(anchor="w", pady=(0, 10))
+
+        # Progress bar
+        if self.total_duration and self.total_duration > 0:
+            self.progress_bar = ttk.Progressbar(
+                main_frame, orient="horizontal", length=410, mode="determinate", maximum=100
+            )
+        else:
+            self.progress_bar = ttk.Progressbar(
+                main_frame, orient="horizontal", length=410, mode="indeterminate"
+            )
+            self.progress_bar.start(10)
+        self.progress_bar.pack(fill="x", pady=(0, 8))
+
+        # Percentage & Progress stats
+        stats_frame = tk.Frame(main_frame)
+        stats_frame.pack(fill="x", pady=(0, 4))
+
+        self.percent_lbl = tk.Label(
+            stats_frame,
+            text="0.0%",
+            font=("Tahoma", 9, "bold"),
+            fg="#333333",
+        )
+        self.percent_lbl.pack(side="left")
+
+        duration_str = format_time(self.total_duration) if self.total_duration else "--:--"
+        self.position_lbl = tk.Label(
+            stats_frame,
+            text=f"00:00 / {duration_str}",
+            font=("Tahoma", 8),
+            fg="#666666",
+        )
+        self.position_lbl.pack(side="right")
+
+        # Time Frame: Elapsed & ETA
+        time_frame = tk.Frame(main_frame)
+        time_frame.pack(fill="x", pady=(0, 12))
+
+        self.elapsed_lbl = tk.Label(
+            time_frame,
+            text="Elapsed: 00:00",
+            font=("Tahoma", 8),
+            fg="#555555",
+        )
+        self.elapsed_lbl.pack(side="left")
+
+        self.eta_lbl = tk.Label(
+            time_frame,
+            text="Remaining: Calculating...",
+            font=("Tahoma", 8),
+            fg="#555555",
+        )
+        self.eta_lbl.pack(side="right")
+
+        # Cancel Button
+        self.btn_frame = tk.Frame(main_frame)
+        self.btn_frame.pack(fill="x", pady=(4, 0))
+
+        self.cancel_btn = tk.Button(
+            self.btn_frame,
+            text="Cancel",
+            font=("Tahoma", 9, "bold"),
+            fg="#D32F2F",
+            cursor="hand2",
+            padx=16,
+            pady=3,
+            command=self.on_cancel,
+        )
+        self.cancel_btn.pack(side="right")
+
+        # Start periodic UI updater
+        self.dialog.after(500, self.periodic_tick)
+
+        # Start background worker thread
+        self.worker_thread = threading.Thread(target=self.run_ffmpeg, daemon=True)
+        self.worker_thread.start()
+
+    def center_window(self):
+        self.dialog.update_idletasks()
+        try:
+            pw = self.parent.winfo_width()
+            ph = self.parent.winfo_height()
+            px = self.parent.winfo_rootx()
+            py = self.parent.winfo_rooty()
+            w = 460
+            h = 220
+            x = px + max(0, (pw - w) // 2)
+            y = py + max(0, (ph - h) // 2)
+            self.dialog.geometry(f"{w}x{h}+{x}+{y}")
+        except Exception:
+            pass
+
+    def periodic_tick(self):
+        if not self.dialog.winfo_exists() or self.is_cancelled:
+            return
+        if self.start_time:
+            now = time.time()
+            elapsed_sec = max(0, now - self.start_time)
+            self.elapsed_lbl.config(text=f"Elapsed: {format_time(elapsed_sec)}")
+            if self.total_duration and self.total_duration > 0 and self.current_out_time_s > 0:
+                fraction = min(1.0, max(0.0, self.current_out_time_s / self.total_duration))
+                if fraction > 0.02 and elapsed_sec > 1.0:
+                    estimated_total = elapsed_sec / fraction
+                    remaining_sec = max(0, estimated_total - elapsed_sec)
+                    self.eta_lbl.config(text=f"Remaining: ~{format_time(remaining_sec)}")
+        self.dialog.after(500, self.periodic_tick)
+
+    def run_ffmpeg(self):
+        self.start_time = time.time()
+        startupinfo = None
+        if sys.platform == "win32":
+            startupinfo = subprocess.STARTUPINFO()
+            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+
+        try:
+            self.process = subprocess.Popen(
+                self.cmd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                universal_newlines=True,
+                errors="replace",
+                startupinfo=startupinfo,
+            )
+
+            while True:
+                line = self.process.stdout.readline()
+                if not line:
+                    if self.process.poll() is not None:
+                        break
+                    continue
+
+                line = line.strip()
+                if not line:
+                    continue
+
+                if "=" in line:
+                    key, val = line.split("=", 1)
+                    key = key.strip()
+                    val = val.strip()
+
+                    if key == "out_time_us":
+                        try:
+                            us = int(val)
+                            self.current_out_time_s = us / 1_000_000.0
+                            self.dialog.after(
+                                0, self.update_progress, self.current_out_time_s
+                            )
+                        except ValueError:
+                            pass
+                    elif key == "out_time_ms":
+                        try:
+                            ms = int(val)
+                            self.current_out_time_s = ms / 1_000_000.0
+                            self.dialog.after(
+                                0, self.update_progress, self.current_out_time_s
+                            )
+                        except ValueError:
+                            pass
+                    elif key == "out_time" and self.current_out_time_s == 0.0:
+                        try:
+                            parts = val.split(":")
+                            if len(parts) == 3:
+                                s = int(parts[0]) * 3600 + int(parts[1]) * 60 + float(parts[2])
+                                self.current_out_time_s = s
+                                self.dialog.after(
+                                    0, self.update_progress, self.current_out_time_s
+                                )
+                        except Exception:
+                            pass
+                    elif key == "progress" and val == "end":
+                        self.dialog.after(
+                            0, self.update_progress, self.total_duration or self.current_out_time_s
+                        )
+
+            stderr_out = self.process.stderr.read()
+            return_code = self.process.wait()
+
+            if self.is_cancelled:
+                self.cleanup_output()
+                self.dialog.after(0, self.finish_dialog, False, "Operation cancelled by user.", True)
+                return
+
+            if return_code == 0:
+                self.dialog.after(0, self.finish_dialog, True, "", False)
+            else:
+                error_message = stderr_out.strip() or f"FFmpeg exited with error code {return_code}"
+                self.cleanup_output()
+                self.dialog.after(0, self.finish_dialog, False, error_message, False)
+
+        except Exception as e:
+            if not self.is_cancelled:
+                self.cleanup_output()
+                self.dialog.after(0, self.finish_dialog, False, str(e), False)
+
+    def update_progress(self, current_sec):
+        if not self.dialog.winfo_exists() or self.is_cancelled:
+            return
+
+        now = time.time()
+        elapsed_sec = max(0, now - self.start_time)
+        self.elapsed_lbl.config(text=f"Elapsed: {format_time(elapsed_sec)}")
+
+        if self.total_duration and self.total_duration > 0:
+            fraction = min(1.0, max(0.0, current_sec / self.total_duration))
+            percent = fraction * 100.0
+            self.progress_bar["value"] = percent
+            self.percent_lbl.config(text=f"{percent:.1f}%")
+            self.position_lbl.config(
+                text=f"{format_time(current_sec)} / {format_time(self.total_duration)}"
+            )
+
+            if fraction > 0.02 and elapsed_sec > 1.0:
+                estimated_total = elapsed_sec / fraction
+                remaining_sec = max(0, estimated_total - elapsed_sec)
+                self.eta_lbl.config(text=f"Remaining: ~{format_time(remaining_sec)}")
+            else:
+                self.eta_lbl.config(text="Remaining: Calculating...")
+        else:
+            self.position_lbl.config(text=f"{format_time(current_sec)} / --:--")
+            self.percent_lbl.config(text="Processing...")
+
+    def cleanup_output(self):
+        try:
+            if os.path.exists(self.output_file):
+                os.remove(self.output_file)
+        except Exception:
+            pass
+
+    def on_cancel(self):
+        if self.is_cancelled:
+            return
+        if messagebox.askyesno(
+            "Confirm Cancellation",
+            "Are you sure you want to cancel the video burning process?",
+            parent=self.dialog,
+        ):
+            self.is_cancelled = True
+            self.title_lbl.config(text="Cancelling and cleaning up...", fg="#D32F2F")
+            self.cancel_btn.config(state="disabled")
+            if self.process and self.process.poll() is None:
+                try:
+                    self.process.terminate()
+                except Exception:
+                    try:
+                        self.process.kill()
+                    except Exception:
+                        pass
+
+    def finish_dialog(self, success, message, was_cancelled):
+        try:
+            self.dialog.grab_release()
+            self.dialog.destroy()
+        except Exception:
+            pass
+
+        if self.on_finish:
+            self.on_finish(success, message, was_cancelled, self.output_file)
 
 
 def run_gui():
@@ -542,8 +876,9 @@ def run_gui():
             root.update()
             fix_srt_bidi(srt_file, fixed_srt)
 
-            status_label.config(text="Burning in subtitles with FFmpeg...", fg="blue")
+            status_label.config(text="Probing video duration...", fg="blue")
             root.update()
+            duration = get_video_duration(video_file)
 
             style_config = get_current_style_config()
             force_style_str = (
@@ -574,14 +909,34 @@ def run_gui():
                 "20",
                 "-c:a",
                 "copy",
+                "-progress",
+                "pipe:1",
+                "-nostats",
                 output_video,
             ]
 
-            subprocess.run(cmd, check=True)
-            status_label.config(text="Operation completed successfully!", fg="green")
-            messagebox.showinfo(
-                "Success", f"Output video saved:\n\n{output_video}"
+            status_label.config(text="Burning subtitles into video...", fg="blue")
+
+            def on_burn_finish(success, error_msg, was_cancelled, out_file):
+                if was_cancelled:
+                    status_label.config(text="Burn-in operation cancelled.", fg="orange")
+                elif success:
+                    status_label.config(text="Operation completed successfully!", fg="green")
+                    messagebox.showinfo(
+                        "Success", f"Output video saved:\n\n{out_file}"
+                    )
+                else:
+                    status_label.config(text="Error performing operation!", fg="red")
+                    messagebox.showerror("Error", error_msg or "Failed to burn subtitles into video.")
+
+            FFmpegBurnProgressDialog(
+                root,
+                cmd=cmd,
+                output_file=output_video,
+                total_duration=duration,
+                on_finish=on_burn_finish,
             )
+
         except Exception as e:
             status_label.config(text="Error performing operation!", fg="red")
             messagebox.showerror("Error", str(e))
