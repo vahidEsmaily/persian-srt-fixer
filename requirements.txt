@@ -2,3 +2,8 @@
 
 # Required for Drag and Drop support in Tkinter GUI
 tkinterdnd2>=0.3.0
+
+# Required for Arabic/Persian font reshaping and BiDi rendering in Tkinter GUI across OSs
+arabic-reshaper>=3.0.0
+python-bidi>=0.4.2
+

@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Persian SRT Fixer - User Guide / راهنمای کاربر</title>
+  <!-- Vazirmatn Font from CDN -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
+  <style>
+    :root {
+      --bg-color: #0f172a;
+      --card-bg: #1e293b;
+      --text-color: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-color: #38bdf8;
+      --accent-hover: #0284c7;
+      --border-color: #334155;
+      --code-bg: #090d16;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      line-height: 1.7;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px 0;
+      border-bottom: 2px solid var(--border-color);
+      margin-bottom: 30px;
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      color: var(--accent-color);
+    }
+
+    .lang-btn {
+      background-color: var(--accent-color);
+      color: #000;
+      font-weight: bold;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.2s ease;
+    }
+
+    .lang-btn:hover {
+      background-color: var(--accent-hover);
+      color: #fff;
+    }
+
+    .section-card {
+      background-color: var(--card-bg);
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 24px;
+      border: 1px solid var(--border-color);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+    }
+
+    .section-card h2 {
+      color: var(--accent-color);
+      margin-bottom: 16px;
+      font-size: 1.4rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge {
+      background-color: rgba(56, 189, 248, 0.15);
+      color: var(--accent-color);
+      padding: 2px 10px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+    }
+
+    ul, ol {
+      padding-right: 20px;
+      margin-bottom: 16px;
+    }
+
+    [dir="ltr"] ul, [dir="ltr"] ol {
+      padding-right: 0;
+      padding-left: 20px;
+    }
+
+    li {
+      margin-bottom: 8px;
+    }
+
+    pre, code {
+      font-family: 'Consolas', 'Courier New', monospace;
+      background-color: var(--code-bg);
+      color: #38bdf8;
+      border-radius: 6px;
+    }
+
+    code {
+      padding: 2px 6px;
+      font-size: 0.9rem;
+    }
+
+    pre {
+      padding: 14px;
+      overflow-x: auto;
+      margin: 12px 0;
+      border: 1px solid var(--border-color);
+      direction: ltr;
+      text-align: left;
+    }
+
+    .tip-box {
+      background-color: rgba(16, 185, 129, 0.1);
+      border-right: 4px solid #10b981;
+      padding: 14px;
+      border-radius: 4px;
+      margin: 16px 0;
+    }
+
+    [dir="ltr"] .tip-box {
+      border-right: none;
+      border-left: 4px solid #10b981;
+    }
+
+    footer {
+      text-align: center;
+      padding: 30px 0;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border-color);
+      margin-top: 40px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div>
+      <h1 id="main-title">🎬 راهنمای کامل Persian SRT Fixer</h1>
+      <p id="sub-title" style="color: var(--text-muted); font-size: 0.95rem;">اصلاح زیرنویس فارسی، تبدیل به ASS و چسباندن به ویدیو</p>
+    </div>
+    <button class="lang-btn" onclick="toggleLanguage()" id="lang-toggle-btn">English</button>
+  </header>
+
+  <!-- Section 1: Fix SRT -->
+  <div class="section-card">
+    <h2 id="sec1-title"><span>۱. اصلاح زیرنویس فارسی (Fix SRT)</span> <span class="badge">پایه</span></h2>
+    <div id="sec1-content">
+      <p>در پلیرهای مختلف و تلویزیون‌ها، معمولاً متون فارسی و انگلیسی مخلوط شده دچار جابه‌جایی علائم نگارشی (نقطه، علامت سوال، پرانتز) یا معکوس شدن عبارات انگلیسی و اعداد می‌شوند.</p>
+      <div class="tip-box">
+        <strong>💡 ابزار چگونه این مشکل را حل می‌کند؟</strong><br>
+        این ابزار با تزریق دقیق کاراکترهای ایزوله‌سازی جهت‌نمای یونیکد (Unicode BiDi Isolation Controls مثل RLI و LRI) جهت متن اصلی را راست‌به‌چپ (RTL) نگه‌داشته و عبارت‌های انگلیسی/عددی را بدون دستکاری فونت اصلی به صورت صحیح نمایش می‌دهد.
+      </div>
+      <p><strong>روش استفاده در GUI:</strong></p>
+      <ol>
+        <li>فایل زیرنویس <code>.srt</code> خود را انتخاب کرده یا آن را با Drag & Drop روی برنامه رها کنید.</li>
+        <li>روی دکمه <strong>Fix SRT</strong> کلیک کنید.</li>
+        <li>فایل اصلاح‌شده با پسوند <code>_fixed.srt</code> ذخیره خواهد شد.</li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- Section 2: Convert to ASS -->
+  <div class="section-card">
+    <h2 id="sec2-title"><span>۲. تبدیل به فرمت ASS و استایل‌دهی</span> <span class="badge">پیشرفته</span></h2>
+    <div id="sec2-content">
+      <p>فرمت Advanced SubStation Alpha (.ass) به شما این امکان را می‌دهد که استایل دقیق، فونت دلخواه، رنگ و کادر پیش‌زمینه را روی زیرنویس اعمال کنید.</p>
+      <p><strong>تنظیمات قابل تغییر:</strong></p>
+      <ul>
+        <li><strong>Font Name:</strong> نام فونت نصب‌شده روی سیستم (پیش‌فرض: <code>Vazirmatn</code>).</li>
+        <li><strong>Font Size:</strong> اندازه قلم زیرنویس.</li>
+        <li><strong>Position (موقعیت):</strong> پایین-وسط، بالا-وسط، پایین-چپ، پایین-راست.</li>
+        <li><strong>Style Type (حالت مرز):</strong>
+          <ul>
+            <li><code>Outline</code>: حاشیه دور حروف و سایه (Shadow).</li>
+            <li><code>Box</code>: کادر پیش‌زمینه متمایز با قابلیت تنظیم رنگ و شفافیت.</li>
+          </ul>
+        </li>
+        <li><strong>Margins (حاشیه‌ها):</strong> تنظیم فاصله عمودی (V) از لبه تصویر و فاصله از طرفین (L/R).</li>
+      </ul>
+      <p>پس از تنظیم گزینه‌ها در پیش‌نمایش زنده (Live Preview)، روی دکمه <strong>Export ASS</strong> کلیک کنید.</p>
+    </div>
+  </div>
+
+  <!-- Section 3: Burn-in Video -->
+  <div class="section-card">
+    <h2 id="sec3-title"><span>۳. چسباندن زیرنویس به ویدیو (Burn-in Video)</span> <span class="badge">FFmpeg</span></h2>
+    <div id="sec3-content">
+      <p>اگر می‌خواهید زیرنویس به صورت دائم روی ویدیو حک شود (قابلیت پخش در تمام دستگاه‌ها و تلویزیون‌های قدیمی بدون نیاز به فایل زیرنویس جداگانه):</p>
+      <ol>
+        <li>فایل زیرنویس <code>.srt</code> را در بخش ۱ انتخاب کنید.</li>
+        <li>فایل ویدیویی (<code>.mp4</code>, <code>.mkv</code>, <code>.avi</code> و ...) را انتخاب یا Drag & Drop کنید.</li>
+        <li>استایل و فونت موردنظر خود را تنظیم نمایید.</li>
+        <li>روی دکمه <strong>Burn-in Video</strong> کلیک کنید.</li>
+      </ol>
+      <div class="tip-box">
+        <strong>مهم:</strong> برای استفاده از این بخش باید ابزار <code>ffmpeg</code> روی سیستم شما نصب باشد.
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 4: Prerequisites & Troubleshooting -->
+  <div class="section-card">
+    <h2 id="sec4-title"><span>۴. پیش‌نیازها و عیب‌یابی</span> <span class="badge">راهنما</span></h2>
+    <div id="sec4-content">
+      <p><strong>۱. نصب FFmpeg:</strong></p>
+      <ul>
+        <li><strong>ویندوز:</strong> با دستور <code>winget install FFmpeg</code> در CMD/PowerShell یا دانلود از سایت رسمی ffmpeg.org.</li>
+        <li><strong>مک (macOS):</strong> با دستور <code>brew install ffmpeg</code> در ترمینال.</li>
+        <li><strong>لینوکس (Ubuntu/Debian):</strong> با دستور <code>sudo apt install ffmpeg</code>.</li>
+      </ul>
+
+      <p style="margin-top: 14px;"><strong>۲. فونت فارسی پیشنهادی:</strong></p>
+      <p>جهت بهترین نمایش زیرنویس‌ها، نصب فونت <strong>Vazirmatn (وزیرمتن)</strong> پیشنهاد می‌شود. اگر این فونت نصب نباشد، سیستم‌عامل از فونت‌های پیش‌فرض مانند Tahoma یا Arial استفاده خواهد کرد.</p>
+
+      <p style="margin-top: 14px;"><strong>۳. نمونه دستورات CLI (خط فرمان):</strong></p>
+      <pre># اصلاح مستقیم زیرنویس
+python3 main.py --srt subtitle.srt --fix-srt
+
+# تبدیل به ASS با فونت Vazirmatn و اندازه ۲۴
+python3 main.py --srt subtitle.srt --ass --font "Vazirmatn" --size 24
+
+# چسباندن زیرنویس به ویدیو با کادر مشکی
+python3 main.py --srt subtitle.srt --video input.mp4 --burn --style-type box</pre>
+    </div>
+  </div>
+
+  <footer id="footer-text">
+    Persian SRT Fixer & ASS Converter | توسعه‌یافته با پایتون
+  </footer>
+</div>
+
+<script>
+  let currentLang = 'fa';
+
+  const translations = {
+    fa: {
+      dir: 'rtl',
+      langBtn: 'English',
+      mainTitle: '🎬 راهنمای کامل Persian SRT Fixer',
+      subTitle: 'اصلاح زیرنویس فارسی، تبدیل به ASS و چسباندن به ویدیو',
+      sec1Title: '۱. اصلاح زیرنویس فارسی (Fix SRT)',
+      sec1Badge: 'پایه',
+      sec1Content: `
+        <p>در پلیرهای مختلف و تلویزیون‌ها، معمولاً متون فارسی و انگلیسی مخلوط شده دچار جابه‌جایی علائم نگارشی (نقطه، علامت سوال، پرانتز) یا معکوس شدن عبارات انگلیسی و اعداد می‌شوند.</p>
+        <div class="tip-box">
+          <strong>💡 ابزار چگونه این مشکل را حل می‌کند؟</strong><br>
+          این ابزار با تزریق دقیق کاراکترهای ایزوله‌سازی جهت‌نمای یونیکد (Unicode BiDi Isolation Controls مثل RLI و LRI) جهت متن اصلی را راست‌به‌چپ (RTL) نگه‌داشته و عبارت‌های انگلیسی/عددی را بدون دستکاری فونت اصلی به صورت صحیح نمایش می‌دهد.
+        </div>
+        <p><strong>روش استفاده در GUI:</strong></p>
+        <ol>
+          <li>فایل زیرنویس <code>.srt</code> خود را انتخاب کرده یا آن را با Drag & Drop روی برنامه رها کنید.</li>
+          <li>روی دکمه <strong>Fix SRT</strong> کلیک کنید.</li>
+          <li>فایل اصلاح‌شده با پسوند <code>_fixed.srt</code> ذخیره خواهد شد.</li>
+        </ol>
+      `,
+      sec2Title: '۲. تبدیل به فرمت ASS و استایل‌دهی',
+      sec2Badge: 'پیشرفته',
+      sec2Content: `
+        <p>فرمت Advanced SubStation Alpha (.ass) به شما این امکان را می‌دهد که استایل دقیق، فونت دلخواه، رنگ و کادر پیش‌زمینه را روی زیرنویس اعمال کنید.</p>
+        <p><strong>تنظیمات قابل تغییر:</strong></p>
+        <ul>
+          <li><strong>Font Name:</strong> نام فونت نصب‌شده روی سیستم (پیش‌فرض: <code>Vazirmatn</code>).</li>
+          <li><strong>Font Size:</strong> اندازه قلم زیرنویس.</li>
+          <li><strong>Position (موقعیت):</strong> پایین-وسط، بالا-وسط، پایین-چپ، پایین-راست.</li>
+          <li><strong>Style Type (حالت مرز):</strong>
+            <ul>
+              <li><code>Outline</code>: حاشیه دور حروف و سایه (Shadow).</li>
+              <li><code>Box</code>: کادر پیش‌زمینه متمایز با قابلیت تنظیم رنگ و شفافیت.</li>
+            </ul>
+          </li>
+          <li><strong>Margins (حاشیه‌ها):</strong> تنظیم فاصله عمودی (V) از لبه تصویر و فاصله از طرفین (L/R).</li>
+        </ul>
+        <p>پس از تنظیم گزینه‌ها در پیش‌نمایش زنده (Live Preview)، روی دکمه <strong>Export ASS</strong> کلیک کنید.</p>
+      `,
+      sec3Title: '۳. چسباندن زیرنویس به ویدیو (Burn-in Video)',
+      sec3Badge: 'FFmpeg',
+      sec3Content: `
+        <p>اگر می‌خواهید زیرنویس به صورت دائم روی ویدیو حک شود (قابلیت پخش در تمام دستگاه‌ها و تلویزیون‌های قدیمی بدون نیاز به فایل زیرنویس جداگانه):</p>
+        <ol>
+          <li>فایل زیرنویس <code>.srt</code> را در بخش ۱ انتخاب کنید.</li>
+          <li>فایل ویدیویی (<code>.mp4</code>, <code>.mkv</code>, <code>.avi</code> و ...) را انتخاب یا Drag & Drop کنید.</li>
+          <li>استایل و فونت موردنظر خود را تنظیم نمایید.</li>
+          <li>روی دکمه <strong>Burn-in Video</strong> کلیک کنید.</li>
+        </ol>
+        <div class="tip-box">
+          <strong>مهم:</strong> برای استفاده از این بخش باید ابزار <code>ffmpeg</code> روی سیستم شما نصب باشد.
+        </div>
+      `,
+      sec4Title: '۴. پیش‌نیازها و عیب‌یابی',
+      sec4Badge: 'راهنما',
+      sec4Content: `
+        <p><strong>۱. نصب FFmpeg:</strong></p>
+        <ul>
+          <li><strong>ویندوز:</strong> با دستور <code>winget install FFmpeg</code> در CMD/PowerShell یا دانلود از سایت رسمی ffmpeg.org.</li>
+          <li><strong>مک (macOS):</strong> با دستور <code>brew install ffmpeg</code> در ترمینال.</li>
+          <li><strong>لینوکس (Ubuntu/Debian):</strong> با دستور <code>sudo apt install ffmpeg</code>.</li>
+        </ul>
+
+        <p style="margin-top: 14px;"><strong>۲. فونت فارسی پیشنهادی:</strong></p>
+        <p>جهت بهترین نمایش زیرنویس‌ها، نصب فونت <strong>Vazirmatn (وزیرمتن)</strong> پیشنهاد می‌شود. اگر این فونت نصب نباشد، سیستم‌عامل از فونت‌های پیش‌فرض مانند Tahoma یا Arial استفاده خواهد کرد.</p>
+
+        <p style="margin-top: 14px;"><strong>۳. نمونه دستورات CLI (خط فرمان):</strong></p>
+        <pre># اصلاح مستقیم زیرنویس
+python3 main.py --srt subtitle.srt --fix-srt
+
+# تبدیل به ASS با فونت Vazirmatn و اندازه ۲۴
+python3 main.py --srt subtitle.srt --ass --font "Vazirmatn" --size 24
+
+# چسباندن زیرنویس به ویدیو با کادر مشکی
+python3 main.py --srt subtitle.srt --video input.mp4 --burn --style-type box</pre>
+      `,
+      footer: 'Persian SRT Fixer & ASS Converter | توسعه‌یافته با پایتون'
+    },
+    en: {
+      dir: 'ltr',
+      langBtn: 'فارسی',
+      mainTitle: '🎬 Persian SRT Fixer - User Guide',
+      subTitle: 'Fix Persian SRT subtitles, convert to ASS & burn into video',
+      sec1Title: '1. Fix Persian Subtitles (Fix SRT)',
+      sec1Badge: 'Basic',
+      sec1Content: `
+        <p>On various media players and TVs, mixed Persian and English text often suffers from punctuation misplaced (periods, question marks, parentheses) or reversed English/numeric phrases.</p>
+        <div class="tip-box">
+          <strong>💡 How does this tool fix it?</strong><br>
+          By injecting exact Unicode BiDi Isolation Controls (such as RLI and LRI), the main text maintains its Right-to-Left (RTL) base direction while English/numeric fragments render cleanly without distorting fonts.
+        </div>
+        <p><strong>GUI Usage:</strong></p>
+        <ol>
+          <li>Select your <code>.srt</code> subtitle file or Drag & Drop it into the window.</li>
+          <li>Click the <strong>Fix SRT</strong> button.</li>
+          <li>The fixed file will be saved with the suffix <code>_fixed.srt</code>.</li>
+        </ol>
+      `,
+      sec2Title: '2. ASS Conversion & Styling',
+      sec2Badge: 'Advanced',
+      sec2Content: `
+        <p>Advanced SubStation Alpha (.ass) format allows custom fonts, colors, outlines, and background box styles for your subtitles.</p>
+        <p><strong>Configurable Options:</strong></p>
+        <ul>
+          <li><strong>Font Name:</strong> System font name (Default: <code>Vazirmatn</code>).</li>
+          <li><strong>Font Size:</strong> Subtitle text size.</li>
+          <li><strong>Position:</strong> Bottom Center, Top Center, Bottom Left, Bottom Right.</li>
+          <li><strong>Style Type:</strong>
+            <ul>
+              <li><code>Outline</code>: Text outline border and shadow.</li>
+              <li><code>Box</code>: Full background box with custom color & transparency.</li>
+            </ul>
+          </li>
+          <li><strong>Margins:</strong> Adjust Vertical margin (V) and Side margins (L/R).</li>
+        </ul>
+        <p>After checking your settings in the Live Preview, click <strong>Export ASS</strong>.</p>
+      `,
+      sec3Title: '3. Subtitle Video Burn-in',
+      sec3Badge: 'FFmpeg',
+      sec3Content: `
+        <p>To hardcode subtitles permanently onto a video file (playable on all devices and legacy TVs without needing separate subtitle files):</p>
+        <ol>
+          <li>Select the <code>.srt</code> subtitle file in Section 1.</li>
+          <li>Select or Drag & Drop the video file (<code>.mp4</code>, <code>.mkv</code>, <code>.avi</code>, etc.).</li>
+          <li>Configure your desired subtitle style and font.</li>
+          <li>Click <strong>Burn-in Video</strong>.</li>
+        </ol>
+        <div class="tip-box">
+          <strong>Important:</strong> Requires <code>ffmpeg</code> installed on your system.
+        </div>
+      `,
+      sec4Title: '4. Prerequisites & Troubleshooting',
+      sec4Badge: 'Guide',
+      sec4Content: `
+        <p><strong>1. Installing FFmpeg:</strong></p>
+        <ul>
+          <li><strong>Windows:</strong> <code>winget install FFmpeg</code> in CMD/PowerShell or download from ffmpeg.org.</li>
+          <li><strong>macOS:</strong> <code>brew install ffmpeg</code> in Terminal.</li>
+          <li><strong>Linux (Ubuntu/Debian):</strong> <code>sudo apt install ffmpeg</code>.</li>
+        </ul>
+
+        <p style="margin-top: 14px;"><strong>2. Recommended Persian Font:</strong></p>
+        <p>For best subtitle appearance, install <strong>Vazirmatn</strong> font. If not installed, system default fonts (such as Tahoma or Arial) will be used.</p>
+
+        <p style="margin-top: 14px;"><strong>3. Example CLI Commands:</strong></p>
+        <pre># Fix subtitle directly
+python3 main.py --srt subtitle.srt --fix-srt
+
+# Convert to ASS with Vazirmatn font & size 24
+python3 main.py --srt subtitle.srt --ass --font "Vazirmatn" --size 24
+
+# Burn subtitles into video with black background box
+python3 main.py --srt subtitle.srt --video input.mp4 --burn --style-type box</pre>
+      `,
+      footer: 'Persian SRT Fixer & ASS Converter | Powered by Python'
+    }
+  };
+
+  function toggleLanguage() {
+    currentLang = currentLang === 'fa' ? 'en' : 'fa';
+    const data = translations[currentLang];
+
+    document.documentElement.dir = data.dir;
+    document.documentElement.lang = currentLang;
+
+    document.getElementById('lang-toggle-btn').innerText = data.langBtn;
+    document.getElementById('main-title').innerText = data.mainTitle;
+    document.getElementById('sub-title').innerText = data.subTitle;
+
+    document.getElementById('sec1-title').innerHTML = `<span>${data.sec1Title}</span> <span class="badge">${data.sec1Badge}</span>`;
+    document.getElementById('sec1-content').innerHTML = data.sec1Content;
+
+    document.getElementById('sec2-title').innerHTML = `<span>${data.sec2Title}</span> <span class="badge">${data.sec2Badge}</span>`;
+    document.getElementById('sec2-content').innerHTML = data.sec2Content;
+
+    document.getElementById('sec3-title').innerHTML = `<span>${data.sec3Title}</span> <span class="badge">${data.sec3Badge}</span>`;
+    document.getElementById('sec3-content').innerHTML = data.sec3Content;
+
+    document.getElementById('sec4-title').innerHTML = `<span>${data.sec4Title}</span> <span class="badge">${data.sec4Badge}</span>`;
+    document.getElementById('sec4-content').innerHTML = data.sec4Content;
+
+    document.getElementById('footer-text').innerText = data.footer;
+  }
+</script>
+
+</body>
+</html>
