@@ -32,6 +32,212 @@ if HAS_TKINTER:
         HAS_DND = False
 
 
+class DashedDropBox:
+    """Custom Drag & Drop Upload Zone widget with dashed borders, hover effects, and file controls."""
+
+    def __init__(
+        self,
+        parent,
+        title,
+        file_var,
+        browse_filetypes,
+        on_drop_callback=None,
+        has_dnd=False,
+        icon_text="📄",
+        hint_text="Drag & drop file here",
+    ):
+        self.parent = parent
+        self.title = title
+        self.file_var = file_var
+        self.browse_filetypes = browse_filetypes
+        self.on_drop_callback = on_drop_callback
+        self.has_dnd = has_dnd
+        self.icon_text = icon_text
+        self.hint_text = hint_text
+        self.is_hovered = False
+
+        self.frame = tk.Frame(parent)
+        self.canvas = tk.Canvas(self.frame, highlightthickness=0, height=115)
+        self.canvas.pack(fill="both", expand=True)
+
+        self.content_frame = tk.Frame(self.canvas)
+        self.canvas_window = self.canvas.create_window((0, 0), window=self.content_frame, anchor="center")
+
+        # Header Row: Icon + Title
+        header_frame = tk.Frame(self.content_frame)
+        header_frame.pack(anchor="center", pady=(4, 2))
+
+        self.lbl_icon = tk.Label(header_frame, text=icon_text, font=("Tahoma", 11))
+        self.lbl_icon.pack(side="left", padx=2)
+
+        self.lbl_title = tk.Label(header_frame, text=title, font=("Tahoma", 9, "bold"))
+        self.lbl_title.pack(side="left", padx=2)
+
+        # 1. Empty State Frame (Hint + Browse Button)
+        self.empty_frame = tk.Frame(self.content_frame)
+        self.lbl_hint = tk.Label(self.empty_frame, text=hint_text, font=("Tahoma", 8), fg="gray")
+        self.lbl_hint.pack(anchor="center", pady=(0, 4))
+
+        self.btn_browse = tk.Button(
+            self.empty_frame,
+            text="Browse...",
+            font=("Tahoma", 8),
+            cursor="hand2",
+            command=self.browse_file,
+            padx=8,
+            pady=1,
+        )
+        self.btn_browse.pack(anchor="center")
+
+        # 2. Selected State Frame (Checkmark + Filename + Change/Clear Buttons)
+        self.selected_frame = tk.Frame(self.content_frame)
+
+        self.status_subframe = tk.Frame(self.selected_frame)
+        self.status_subframe.pack(anchor="center", pady=(0, 4))
+
+        self.lbl_check = tk.Label(
+            self.status_subframe, text="✔", font=("Tahoma", 9, "bold"), fg="#4CAF50"
+        )
+        self.lbl_check.pack(side="left", padx=(0, 4))
+
+        self.lbl_filename = tk.Label(
+            self.status_subframe,
+            text="",
+            font=("Tahoma", 8, "bold"),
+            fg="#4CAF50",
+            wraplength=180,
+            justify="center",
+        )
+        self.lbl_filename.pack(side="left")
+
+        actions_subframe = tk.Frame(self.selected_frame)
+        actions_subframe.pack(anchor="center")
+
+        self.btn_change = tk.Button(
+            actions_subframe,
+            text="Change",
+            font=("Tahoma", 8),
+            cursor="hand2",
+            command=self.browse_file,
+            padx=6,
+            pady=1,
+        )
+        self.btn_change.pack(side="left", padx=2)
+
+        self.btn_clear = tk.Button(
+            actions_subframe,
+            text="✕ Clear",
+            font=("Tahoma", 8, "bold"),
+            cursor="hand2",
+            command=self.clear_file,
+            fg="#E53935",
+            padx=6,
+            pady=1,
+        )
+        self.btn_clear.pack(side="left", padx=2)
+
+        # Bindings & State Tracking
+        self.canvas.bind("<Configure>", self.on_configure)
+        self.file_var.trace_add("write", lambda *args: self.update_state())
+
+        if self.has_dnd:
+            self.register_dnd(self.canvas)
+            self.register_dnd(self.frame)
+            self.register_dnd(self.content_frame)
+            self.register_dnd(self.lbl_icon)
+            self.register_dnd(self.lbl_title)
+            self.register_dnd(self.lbl_hint)
+            self.register_dnd(self.empty_frame)
+
+        self.update_state()
+
+    def register_dnd(self, widget):
+        try:
+            widget.drop_target_register(DND_FILES)
+            widget.dnd_bind("<<Drop>>", self.handle_drop)
+            widget.dnd_bind("<<DropEnter>>", self.handle_drag_enter)
+            widget.dnd_bind("<<DropLeave>>", self.handle_drag_leave)
+        except Exception:
+            pass
+
+    def handle_drag_enter(self, event):
+        self.is_hovered = True
+        self.draw_border()
+
+    def handle_drag_leave(self, event):
+        self.is_hovered = False
+        self.draw_border()
+
+    def handle_drop(self, event):
+        self.is_hovered = False
+        if self.on_drop_callback:
+            self.on_drop_callback(event)
+        self.draw_border()
+
+    def browse_file(self):
+        filename = filedialog.askopenfilename(filetypes=self.browse_filetypes)
+        if filename:
+            self.file_var.set(filename)
+
+    def clear_file(self):
+        self.file_var.set("")
+
+    def on_configure(self, event):
+        w, h = event.width, event.height
+        self.canvas.coords(self.canvas_window, w / 2, h / 2)
+        self.draw_border()
+
+    def update_state(self):
+        val = self.file_var.get()
+        if val:
+            self.empty_frame.pack_forget()
+            self.selected_frame.pack(anchor="center")
+            filename = os.path.basename(val)
+            if len(filename) > 24:
+                display_name = filename[:11] + "..." + filename[-10:]
+            else:
+                display_name = filename
+            self.lbl_filename.config(text=display_name)
+        else:
+            self.selected_frame.pack_forget()
+            self.empty_frame.pack(anchor="center")
+
+        self.draw_border()
+
+    def draw_border(self):
+        w = self.canvas.winfo_width()
+        h = self.canvas.winfo_height()
+        if w < 10 or h < 10:
+            return
+
+        has_file = bool(self.file_var.get())
+
+        if self.is_hovered:
+            border_color = "#29B6F6"  # Blue hover border
+            dash_pattern = (6, 3)
+            border_width = 2
+        elif has_file:
+            border_color = "#4CAF50"  # Green border for loaded file
+            dash_pattern = (4, 4)
+            border_width = 2
+        else:
+            border_color = "#78909C"  # Soft neutral border
+            dash_pattern = (6, 4)
+            border_width = 2
+
+        self.canvas.delete("border_rect")
+        self.canvas.create_rectangle(
+            4,
+            4,
+            w - 4,
+            h - 4,
+            outline=border_color,
+            width=border_width,
+            dash=dash_pattern,
+            tags="border_rect",
+        )
+
+
 def run_gui():
     if not HAS_TKINTER:
         print("Error: Tkinter module is not available in this Python environment.")
@@ -79,20 +285,28 @@ def run_gui():
     def handle_srt_drop(event):
         raw_path = parse_dropped_file(event.data)
         if raw_path:
-            if raw_path.lower().endswith(".srt"):
+            ext = os.path.splitext(raw_path)[1].lower()
+            if ext == ".srt":
                 srt_path_var.set(raw_path)
                 status_label.config(text="Loaded SRT file via Drag & Drop", fg="green")
+            elif ext in [".mp4", ".mkv", ".avi", ".mov", ".flv", ".webm", ".m4v"]:
+                video_path_var.set(raw_path)
+                status_label.config(text="Loaded Video file via Drag & Drop", fg="green")
             else:
-                messagebox.showwarning("Invalid File", "Please drop a valid .srt file.")
+                messagebox.showwarning("Invalid File", "Please drop a valid .srt or video file.")
 
     def handle_video_drop(event):
         raw_path = parse_dropped_file(event.data)
         if raw_path:
-            if raw_path.lower().endswith((".mp4", ".mkv", ".avi", ".mov", ".flv", ".webm", ".m4v")):
+            ext = os.path.splitext(raw_path)[1].lower()
+            if ext in [".mp4", ".mkv", ".avi", ".mov", ".flv", ".webm", ".m4v"]:
                 video_path_var.set(raw_path)
                 status_label.config(text="Loaded Video file via Drag & Drop", fg="green")
+            elif ext == ".srt":
+                srt_path_var.set(raw_path)
+                status_label.config(text="Loaded SRT file via Drag & Drop", fg="green")
             else:
-                messagebox.showwarning("Invalid File", "Please drop a valid video file.")
+                messagebox.showwarning("Invalid File", "Please drop a valid video or .srt file.")
 
     def get_current_style_config():
         font_name = style_font_var.get().strip() or "Vazirmatn"
@@ -379,8 +593,8 @@ def run_gui():
         root = tk.Tk()
 
     root.title("Persian Subtitle Fixer & ASS Converter")
-    root.geometry("600x670")
-    root.minsize(580, 650)
+    root.geometry("600x690")
+    root.minsize(580, 670)
     root.resizable(True, True)
 
     # --- Setup Window Icon ---
@@ -421,48 +635,38 @@ def run_gui():
     style_margin_lr_var = tk.IntVar(value=50)
 
     # --- 1. File Selection Frame ---
-    file_frame = tk.LabelFrame(root, text=" 1. Select Files (Drag & Drop Supported) ", padx=12, pady=8)
+    file_frame = tk.LabelFrame(root, text=" 1. Select Files (Drag & Drop Supported) ", padx=10, pady=8)
     file_frame.pack(fill="x", padx=15, pady=6)
-    file_frame.grid_columnconfigure(2, weight=1)
+    file_frame.grid_columnconfigure(0, weight=1)
+    file_frame.grid_columnconfigure(1, weight=1)
 
-    tk.Label(file_frame, text="SRT File:").grid(row=0, column=0, sticky="w", pady=4)
-    btn_srt_browse = tk.Button(
+    srt_drop_box = DashedDropBox(
         file_frame,
-        text="Browse...",
-        command=lambda: srt_path_var.set(
-            filedialog.askopenfilename(filetypes=[("SRT files", "*.srt")])
-        ),
+        title="SRT Subtitle",
+        file_var=srt_path_var,
+        browse_filetypes=[("SRT Subtitle files", "*.srt")],
+        on_drop_callback=handle_srt_drop,
+        has_dnd=HAS_DND,
+        icon_text="📄",
+        hint_text="Drag & drop .srt file here",
     )
-    btn_srt_browse.grid(row=0, column=1, padx=6, pady=4)
+    srt_drop_box.frame.grid(row=0, column=0, sticky="nsew", padx=6, pady=4)
 
-    lbl_srt = tk.Label(file_frame, textvariable=srt_display_var, fg="gray", anchor="w", width=30)
-    lbl_srt.grid(row=0, column=2, sticky="ew", padx=6)
-
-    tk.Label(file_frame, text="Video File:").grid(row=1, column=0, sticky="w", pady=4)
-    btn_video_browse = tk.Button(
+    video_drop_box = DashedDropBox(
         file_frame,
-        text="Browse...",
-        command=lambda: video_path_var.set(
-            filedialog.askopenfilename(filetypes=[("Video files", "*.mp4 *.mkv *.avi")])
-        ),
+        title="Video File",
+        file_var=video_path_var,
+        browse_filetypes=[("Video files", "*.mp4 *.mkv *.avi *.mov *.flv *.webm *.m4v")],
+        on_drop_callback=handle_video_drop,
+        has_dnd=HAS_DND,
+        icon_text="🎬",
+        hint_text="Drag & drop video file here",
     )
-    btn_video_browse.grid(row=1, column=1, padx=6, pady=4)
-
-    lbl_video = tk.Label(file_frame, textvariable=video_display_var, fg="gray", anchor="w", width=30)
-    lbl_video.grid(row=1, column=2, sticky="ew", padx=6)
+    video_drop_box.frame.grid(row=0, column=1, sticky="nsew", padx=6, pady=4)
 
     if HAS_DND:
         root.drop_target_register(DND_FILES)
         root.dnd_bind("<<Drop>>", handle_file_drop)
-
-        file_frame.drop_target_register(DND_FILES)
-        file_frame.dnd_bind("<<Drop>>", handle_file_drop)
-
-        lbl_srt.drop_target_register(DND_FILES)
-        lbl_srt.dnd_bind("<<Drop>>", handle_srt_drop)
-
-        lbl_video.drop_target_register(DND_FILES)
-        lbl_video.dnd_bind("<<Drop>>", handle_video_drop)
 
     # --- 2. Subtitle Styling Frame ---
     style_frame = tk.LabelFrame(root, text=" 2. Subtitle Settings ", padx=12, pady=10)
