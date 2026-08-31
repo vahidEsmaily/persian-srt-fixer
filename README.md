@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/icon.png" alt="Persian SRT Fixer Logo" width="120" height="120">
+</p>
+
 # Persian SRT Fixer & ASS Converter
 **اصلاح‌کننده زیرنویس فارسی، مبدل ASS و ابزار Hardsub ویدیو**
 
@@ -6,6 +10,10 @@
 ---
 
 یک ابزار جامع، هوشمند و کاربردی برای برطرف کردن مشکل به هم‌ریختگی حروف و کلمات انگلیسی/اعداد در زیرنویس‌های فارسی (مشکل BiDi / RTL)، تبدیل زیرنویس SRT به فرمت ASS با استایل سفارشی، و چسباندن (Hardsub / Burn-in) زیرنویس روی ویدیو با FFmpeg. این برنامه هم دارای **رابط کاربری گرافیکی (GUI)** و هم **محیط خط فرمان (CLI)** می‌باشد.
+
+<p align="center">
+  <img src="assets/screenshots/gui_main.png" alt="نمای کلی رابط کاربری Persian SRT Fixer" width="850">
+</p>
 
 ---
 
@@ -76,6 +84,10 @@ python3 main.py
 ```
 *(یا `python3 main.py --gui`)*
 
+<p align="center">
+  <img src="assets/screenshots/gui_main.png" alt="محیط اصلی نرم‌افزار" width="850">
+</p>
+
 ### 🔍 راهنمای بخش‌ها و دکمه‌های محیط GUI
 
 | بخش / دکمه | توضیح عملکرد |
@@ -97,6 +109,14 @@ python3 main.py
 | **دکمه Export ASS** | تبدیل فایل SRT به `.ass` همراه با اعمال تمام تنظیمات ظاهری انتخابی. |
 | **دکمه Burn-in Video** | چسباندن زیرنویس اصلاح‌شده با استایل مشخص شده روی ویدیو از طریق FFmpeg. |
 | **دکمه Help / راهنما** | باز کردن پنجره راهنمای کاربر به همراه سوئیچ زبان (فارسی/انگلیسی) و دکمه باز کردن راهنمای تصویری کاملاً راست‌به‌چپ (`help_guide.html`) در مرورگر. |
+
+### 📖 پنجره راهنمای داخلی برنامه (Help Dialog)
+
+با کلیک بر روی دکمه **Help** در محیط گرافیکی، پنجره راهنمای تعاملی و دو زبانه نمایش داده می‌شود:
+
+<p align="center">
+  <img src="assets/screenshots/gui_help.png" alt="پنجره راهنمای برنامه" width="750">
+</p>
 
 ---
 

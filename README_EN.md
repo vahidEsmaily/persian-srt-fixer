@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/icon.png" alt="Persian SRT Fixer Logo" width="120" height="120">
+</p>
+
 # Persian SRT Fixer & ASS Converter
 **Persian Subtitle Fixer, ASS Converter & Video Hardsub Tool**
 
@@ -6,6 +10,10 @@
 ---
 
 A comprehensive, smart, and practical tool to fix Persian subtitle BiDi (Bidirectional / RTL) rendering issues involving English words and numbers, convert SRT subtitles to styled ASS format, and hardsub (burn-in) subtitles onto videos using FFmpeg. The application includes both a modern **Graphical User Interface (GUI)** with Drag & Drop support and a powerful **Command Line Interface (CLI)**.
+
+<p align="center">
+  <img src="assets/screenshots/gui_main.png" alt="Persian SRT Fixer GUI Overview" width="850">
+</p>
 
 ---
 
@@ -77,6 +85,10 @@ python3 main.py
 ```
 *(or `python3 main.py --gui`)*
 
+<p align="center">
+  <img src="assets/screenshots/gui_main.png" alt="Persian SRT Fixer Main Window" width="850">
+</p>
+
 ### 🔍 GUI Controls and Sections Guide
 
 | Section / Button | Description |
@@ -98,6 +110,14 @@ python3 main.py
 | **Export ASS Button** | Converts SRT to `.ass` applying all configured styles. |
 | **Burn-in Video Button** | Burns corrected and styled subtitles directly onto the video using FFmpeg. |
 | **Help Button** | Opens the interactive user guide with language switcher (Persian/English) and a button to launch the visual HTML guide (`help_guide.html`) in your browser. |
+
+### 📖 In-App Help Window (Help Dialog)
+
+Clicking the **Help** button in the graphical interface opens a bilingual modal:
+
+<p align="center">
+  <img src="assets/screenshots/gui_help.png" alt="In-App Help Dialog" width="750">
+</p>
 
 ---
 
