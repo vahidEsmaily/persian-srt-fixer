@@ -155,8 +155,9 @@ def open_help_window(parent):
     help_win.minsize(580, 480)
 
     # --- Setup Window Icon ---
+    base_dir = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
     for icon_file in ["assets/icon.png", "assets/icon.svg"]:
-        icon_path = os.path.join(os.path.dirname(__file__), icon_file)
+        icon_path = os.path.join(base_dir, icon_file)
         if os.path.exists(icon_path):
             try:
                 app_icon = tk.PhotoImage(file=icon_path)
@@ -180,7 +181,7 @@ def open_help_window(parent):
     lbl_title.pack(side="left", padx=5)
 
     def open_browser_guide():
-        html_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "help_guide.html")
+        html_path = os.path.join(base_dir, "help_guide.html")
         if os.path.exists(html_path):
             webbrowser.open_new_tab(f"file://{html_path}")
         else:

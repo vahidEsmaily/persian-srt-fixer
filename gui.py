@@ -953,8 +953,9 @@ def run_gui():
     root.resizable(True, True)
 
     # --- Setup Window Icon ---
+    base_dir = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
     for icon_file in ["assets/icon.png", "assets/icon.svg"]:
-        icon_path = os.path.join(os.path.dirname(__file__), icon_file)
+        icon_path = os.path.join(base_dir, icon_file)
         if os.path.exists(icon_path):
             try:
                 app_icon = tk.PhotoImage(file=icon_path)
