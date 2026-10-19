@@ -498,7 +498,9 @@ class FFmpegBurnProgressDialog:
             if return_code == 0:
                 self.dialog.after(0, self.finish_dialog, True, "", False)
             else:
-                error_message = stderr_out.strip() or f"FFmpeg exited with error code {return_code}"
+                lines = [l for l in stderr_out.strip().splitlines() if l.strip()]
+                relevant_error = "\n".join(lines[-15:]) if len(lines) > 15 else "\n".join(lines)
+                error_message = relevant_error or f"FFmpeg exited with error code {return_code}"
                 self.cleanup_output()
                 self.dialog.after(0, self.finish_dialog, False, error_message, False)
 
@@ -868,33 +870,20 @@ def run_gui():
             messagebox.showerror("Error", "Please select both SRT and Video files.")
             return
 
-        fixed_srt = os.path.join(os.path.dirname(srt_file), "fixed_bidi.srt")
+        fixed_ass = os.path.join(os.path.dirname(srt_file), "fixed_bidi.ass")
         output_video = os.path.join(os.path.dirname(video_file), "output_burned.mp4")
 
         try:
-            status_label.config(text="Fixing subtitle file...", fg="blue")
+            status_label.config(text="Converting subtitle to ASS...", fg="blue")
             root.update()
-            fix_srt_bidi(srt_file, fixed_srt)
+            style_config = get_current_style_config()
+            convert_srt_to_ass(srt_file, fixed_ass, style_config=style_config)
 
             status_label.config(text="Probing video duration...", fg="blue")
             root.update()
             duration = get_video_duration(video_file)
 
-            style_config = get_current_style_config()
-            force_style_str = (
-                f"Fontname={style_config['fontname']},"
-                f"FontSize={style_config['ffmpeg_fontsize']},"
-                f"Alignment={style_config['alignment']},"
-                f"PrimaryColour={style_config['primary_colour']},"
-                f"OutlineColour={style_config['outline_colour']},"
-                f"BackColour={style_config['back_colour']},"
-                f"BorderStyle={style_config['border_style']},"
-                f"Outline={style_config['outline']},"
-                f"Shadow={style_config['shadow']},"
-                f"MarginL={style_config['margin_l']},"
-                f"MarginR={style_config['margin_r']},"
-                f"MarginV={style_config['margin_v']}"
-            )
+            escaped_ass = fixed_ass.replace("\\", "/").replace("'", "'\\''")
 
             cmd = [
                 "ffmpeg",
@@ -902,7 +891,7 @@ def run_gui():
                 "-i",
                 video_file,
                 "-vf",
-                f"subtitles='{fixed_srt}':force_style='{force_style_str}'",
+                f"ass='{escaped_ass}'",
                 "-c:v",
                 "libx264",
                 "-crf",

@@ -68,26 +68,13 @@ def run_cli(args):
             print("Error: Input video file (--video) is required for video burn-in.")
             sys.exit(1)
 
-        fixed_srt = os.path.join(os.path.dirname(args.srt), "fixed_bidi.srt")
+        fixed_ass = os.path.join(os.path.dirname(args.srt), "fixed_bidi.ass")
         out_video = args.output or os.path.join(os.path.dirname(args.video), "output_burned.mp4")
 
-        print(f"Fixing SRT subtitle '{args.srt}'...")
-        fix_srt_bidi(args.srt, fixed_srt)
+        print(f"Converting SRT subtitle '{args.srt}' -> '{fixed_ass}' (ASS format)...")
+        convert_srt_to_ass(args.srt, fixed_ass, style_config=style_config)
 
-        force_style_str = (
-            f"Fontname={style_config['fontname']},"
-            f"FontSize={style_config['ffmpeg_fontsize']},"
-            f"Alignment={style_config['alignment']},"
-            f"PrimaryColour={style_config['primary_colour']},"
-            f"OutlineColour={style_config['outline_colour']},"
-            f"BackColour={style_config['back_colour']},"
-            f"BorderStyle={style_config['border_style']},"
-            f"Outline={style_config['outline']},"
-            f"Shadow={style_config['shadow']},"
-            f"MarginL={style_config['margin_l']},"
-            f"MarginR={style_config['margin_r']},"
-            f"MarginV={style_config['margin_v']}"
-        )
+        escaped_ass = fixed_ass.replace("\\", "/").replace("'", "'\\''")
 
         cmd = [
             "ffmpeg",
@@ -95,7 +82,7 @@ def run_cli(args):
             "-i",
             args.video,
             "-vf",
-            f"subtitles='{fixed_srt}':force_style='{force_style_str}'",
+            f"ass='{escaped_ass}'",
             "-c:v",
             "libx264",
             "-crf",
@@ -105,7 +92,7 @@ def run_cli(args):
             out_video,
         ]
 
-        print(f"Burning subtitles into '{args.video}' via FFmpeg...")
+        print(f"Burning ASS subtitles into '{args.video}' via FFmpeg...")
         subprocess.run(cmd, check=True)
         print(f"✅ Saved Output Video: {out_video}")
 

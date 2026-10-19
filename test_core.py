@@ -1,7 +1,10 @@
+import argparse
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
+from cli import run_cli
 from core import (
     LRI,
     PDI,
@@ -75,6 +78,60 @@ class TestCoreSubtitleFixer(unittest.TestCase):
                 os.remove(in_path)
             if os.path.exists(out_ass_path):
                 os.remove(out_ass_path)
+
+    @patch("cli.subprocess.run")
+    def test_cli_burn_uses_ass(self, mock_subproc):
+        with tempfile.NamedTemporaryFile("w+", suffix=".srt", delete=False, encoding="utf-8") as srt_f:
+            srt_f.write("1\n00:00:01,000 --> 00:00:04,000\nسلام تست\n\n")
+            srt_path = srt_f.name
+        with tempfile.NamedTemporaryFile("w+", suffix=".mp4", delete=False) as vid_f:
+            vid_path = vid_f.name
+
+        ass_path = os.path.join(os.path.dirname(srt_path), "fixed_bidi.ass")
+
+        args = argparse.Namespace(
+            srt=srt_path,
+            video=vid_path,
+            burn=True,
+            ass=False,
+            fix_srt=False,
+            output=None,
+            font="Vazirmatn",
+            size=24,
+            text_color="#FFFF00",
+            outline_color="#000000",
+            box_color="#000000",
+            style_type="outline",
+            outline_width=2,
+            shadow=1,
+            align="bottom-center",
+            margin_v=30,
+            margin_lr=50,
+        )
+
+        try:
+            run_cli(args)
+            self.assertTrue(os.path.exists(ass_path))
+            with open(ass_path, "r", encoding="utf-8-sig") as f:
+                content = f.read()
+            self.assertIn("[Script Info]", content)
+            self.assertIn("[V4+ Styles]", content)
+            self.assertIn("Dialogue:", content)
+
+            self.assertTrue(mock_subproc.called)
+            cmd = mock_subproc.call_args[0][0]
+            self.assertEqual(cmd[0], "ffmpeg")
+            self.assertIn("-vf", cmd)
+            vf_index = cmd.index("-vf") + 1
+            self.assertTrue(cmd[vf_index].startswith("ass='"))
+            self.assertTrue(cmd[vf_index].endswith(".ass'"))
+        finally:
+            if os.path.exists(srt_path):
+                os.remove(srt_path)
+            if os.path.exists(vid_path):
+                os.remove(vid_path)
+            if os.path.exists(ass_path):
+                os.remove(ass_path)
 
 
 if __name__ == "__main__":
